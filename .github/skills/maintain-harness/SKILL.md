@@ -81,9 +81,17 @@ The deterministic parts of the prose checks in §3–§5 map onto the optional L
 tokenless and objective. When Node is present, a maintenance change is **not done
 until the validator confirms it**:
 
-- Run `node harness-scripts/validate-harness.mjs` (or the verb form
-  `node harness-scripts/harness.mjs validate`). Silent + exit 0 = pass; any loud
-  `FAIL:` line + non-zero exit = fix before considering the work complete.
+- Before the first recipe in a session, require exact `just 1.58.0` with
+  `just --version`, then parse the applicable command file with `just --summary`
+  or `just --justfile harness.just --summary`.
+- After preflight, run `just validate` (direct generated/brownfield form:
+  `just --justfile harness.just validate`). Silent + exit 0 = pass; exit 1 and
+  each loud `FAIL:` line mean fix before considering the work complete. Never
+  rerun exit 1 or 2 through fallback.
+- If `just` is absent or wrong-version, or the applicable command file is absent
+  or unparseable, select `node harness-scripts/harness.mjs validate` before recipe
+  execution. Use `node harness-scripts/validate-harness.mjs` only as raw recovery
+  when the dispatcher is absent.
 - The same script runs in CI (`local == CI`), so a green local run predicts a green
   gate.
 - **Encode every mistake as a rule.** When a new failure class slips past (a silent
@@ -104,7 +112,7 @@ Layer self-audit (which layer each check defends):
 | Validator as done-gate; silent-pass/loud-fail | L4 Verification |
 | Session protocols, state accuracy, resume | L5 Lifecycle |
 
-If Node is absent, fall back to the agent-driven §3–§5 checks (fail-open).
+If Node is absent, use the agent-driven §3–§5 checks (fail-open).
 
 ## Output
 

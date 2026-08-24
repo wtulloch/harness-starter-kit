@@ -63,6 +63,84 @@ function appendDoctorTools(text, tools) {
   return text.replace(/\s*$/, '\n') + additions.join('\n') + '\n';
 }
 
+function commandAdapterAdvisory(candidates) {
+  return {
+    code: 'project-command-file-preserved',
+    paths: [...candidates].sort((left, right) => left.localeCompare(right)),
+    message: 'Existing root just command file(s) were preserved.',
+    optionalImport: "import? 'harness.just'",
+    explicitInvocation: 'just --justfile harness.just <recipe>',
+  };
+}
+
+function rootCommandCandidates(target, candidates) {
+  const recognized = new Set(candidates.map((name) => name.toLowerCase()));
+  try {
+    return readdirSync(target, { withFileTypes: true })
+      .filter((entry) => (entry.isFile() || entry.isSymbolicLink())
+        && recognized.has(entry.name.toLowerCase()))
+      .map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+}
+
+function planCommandAdapter({ artifact, target, installedRecord, conflicts, advisories }) {
+  const raw = readFileSync(resolve(PACKAGE_ROOT, artifact.source), 'utf8');
+  const sourceHash = sha256(raw);
+  const candidates = rootCommandCandidates(target, artifact.candidates);
+
+  if (!installedRecord) {
+    if (candidates.length > 0) {
+      advisories.push(commandAdapterAdvisory(candidates));
+      return [];
+    }
+    return [{
+      id: artifact.id,
+      type: 'write',
+      path: artifact.target,
+      content: raw,
+      ownership: 'managed-file',
+      sourceHash,
+      installedHash: sourceHash,
+      expectedHash: null,
+    }];
+  }
+
+  if (installedRecord.ownership !== 'managed-file' || installedRecord.path !== artifact.target) {
+    conflicts.push({ path: installedRecord.path, reason: `managed adapter ${artifact.id} has inconsistent ownership metadata` });
+    return [{ id: artifact.id, type: 'conflict', path: installedRecord.path, ownership: 'managed-file' }];
+  }
+
+  const projectCandidates = candidates.filter((name) => name !== installedRecord.path);
+  if (projectCandidates.length > 0) advisories.push(commandAdapterAdvisory(projectCandidates));
+  const path = safeTarget(target, installedRecord.path);
+  const current = readOptional(path);
+  if (current === null && projectCandidates.length > 0) {
+    return [{
+      retiredId: artifact.id,
+      type: 'noop',
+      path: installedRecord.path,
+      ownership: 'retirement',
+    }];
+  }
+  if (current !== null && current !== raw
+    && (!installedRecord.installedHash || sha256(current) !== installedRecord.installedHash)) {
+    conflicts.push({ path: installedRecord.path, reason: 'managed command adapter was locally modified' });
+    return [{ id: artifact.id, type: 'conflict', path: installedRecord.path, ownership: 'managed-file' }];
+  }
+  return [{
+    id: artifact.id,
+    type: current === raw ? 'noop' : 'write',
+    path: installedRecord.path,
+    content: raw,
+    ownership: 'managed-file',
+    sourceHash,
+    installedHash: sourceHash,
+    expectedHash: current === null ? null : sha256(current),
+  }];
+}
+
 function planAgents({ id, target, source, values, installedRecord, conflicts, migrateInstructions }) {
   const agentsPath = safeTarget(target, 'AGENTS.md');
   const legacyPath = safeTarget(target, '.github/copilot-instructions.md');
@@ -102,9 +180,9 @@ function planAgents({ id, target, source, values, installedRecord, conflicts, mi
   return operations;
 }
 
-export function createPlan(options) {
+export function createPlan(options, catalogState = loadCatalog()) {
   const target = resolve(options.target);
-  const { catalog, hash: catalogHash } = loadCatalog();
+  const { catalog, hash: catalogHash } = catalogState;
   const installation = parseInstallation(target);
   const command = options.command ?? 'plan';
   const profile = options.profile ?? installation?.profile ?? catalog.defaultProfile;
@@ -117,6 +195,7 @@ export function createPlan(options) {
 
   const artifacts = profileArtifacts(catalog, profile);
   const conflicts = [];
+  const advisories = [];
   const operations = [];
   const values = projectValues(target, options);
   const installedById = new Map((installation?.artifacts ?? []).map((item) => [item.id, item]));
@@ -128,6 +207,11 @@ export function createPlan(options) {
     if (installedRecord.ownership !== 'managed-file' || installedRecord.path !== retired.target) {
       conflicts.push({ path: installedRecord.path, reason: `retired artifact ${installedRecord.id} has inconsistent ownership metadata` });
       continue;
+    }
+    if (Array.isArray(retired.candidates)) {
+      const projectCandidates = rootCommandCandidates(target, retired.candidates)
+        .filter((name) => name !== installedRecord.path);
+      if (projectCandidates.length > 0) advisories.push(commandAdapterAdvisory(projectCandidates));
     }
     const path = safeTarget(target, retired.target);
     const current = readOptional(path);
@@ -160,6 +244,10 @@ export function createPlan(options) {
 
   for (const artifact of artifacts) {
     const installedRecord = installedById.get(artifact.id);
+    if (artifact.operation === 'create-command-adapter') {
+      operations.push(...planCommandAdapter({ artifact, target, installedRecord, conflicts, advisories }));
+      continue;
+    }
     if (artifact.operation === 'reconcile-template') {
       const source = readFileSync(resolve(PACKAGE_ROOT, artifact.source), 'utf8');
       operations.push(...planAgents({
@@ -217,6 +305,7 @@ export function createPlan(options) {
     values,
     operations,
     conflicts,
+    advisories,
     installation,
   };
 }

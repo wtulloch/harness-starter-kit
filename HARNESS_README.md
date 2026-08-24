@@ -42,6 +42,9 @@ session. It is **not** a hardware harness or a software *test* harness; here the
 | `.github/skills/scaffold-harness/assets/templates/` | Source templates the scaffold skill emits into target repos |
 | `installer/` | Package CLI, catalog planner, ownership manifest, and transactional executor |
 | `package.json` | Private Git package and `starter-harness` executable contract |
+| `harness.just` | Generated-safe fixed recipe menu for humans and coding agents |
+| `justfile` | Source root adapter; installer-managed only when created in a greenfield target |
+| `just.repo.just` | Source-only lint, test, and package recipes; never emitted to generated targets |
 | `harness-scripts/` | Optional executable layer (Node built-ins, fail-open): `validate`, `heal`, `doctor`, `guard`, session banners, `harness.mjs` verb dispatcher |
 | `harness/` | Committed harness data: `doctor.yml` / `guards.yml` manifests, `incidents.jsonl`, and per-initiative `state/<slug>/state.md` (opt-in phase-aware tier; two-tier default is `PROGRESS.md` + `features.yml`) |
 | `tests/` | Automated `node:test` suites plus their acceptance-procedure docs |
@@ -52,7 +55,7 @@ session. It is **not** a hardware harness or a software *test* harness; here the
 
 - **Install the fixed harness core**: use Node.js `>=22` and Git on `PATH`, then
   plan first with the canonical semantic-version package spec:
-  `npx --yes github:wtulloch/harness-starter-kit#v0.7.3 plan --target .`.
+  `npx --yes github:wtulloch/harness-starter-kit#v0.8.0 plan --target .`.
   The immutable release tag is published from `package.json`; acceptance also
   records its resolved target SHA for byte-exact provenance. After reviewing the
   plan, initialize with the same package spec and append the installer's `--yes`.
@@ -87,11 +90,39 @@ session. It is **not** a hardware harness or a software *test* harness; here the
 - **Maintain an existing harness**: invoke the `maintain-harness` skill to audit
   for bloat, prune `AGENTS.md`, verify `applyTo` globs, audit any project-owned
   knowledge-base links, and archive completed tracking artifacts.
-- **Validate the scaffold flow**: run `node --test` for the automated suites, or
+- **Validate the scaffold flow**: after the command preflight below, run
+  `just test`, or use raw `node --test` for CI/bootstrap parity. You can also
   follow [tests/scaffold-new-project.test.md](tests/scaffold-new-project.test.md),
   an end-to-end acceptance procedure that scaffolds this harness into a throwaway
   target repo and asserts the doc harness, optional executable layer, deterministic
   validator, and non-destructive re-run all behave.
+
+## Command interface
+
+Fixed `just` recipes are the preferred interactive command interface for humans
+and coding agents. Before the first recipe in a session, require exact output
+`just 1.58.0` from `just --version`, then run `just --summary` for this source
+root or an installer-created root adapter. In a generated or brownfield target,
+parse and invoke the managed menu directly:
+
+```bash
+just --justfile harness.just --summary
+just --justfile harness.just validate
+```
+
+The general direct form is `just --justfile harness.just <recipe>`.
+
+The menu includes read-only `validate`, `heal`, `doctor`, `guard`, session, and
+backpressure recipes. Mutation is explicit through `validate-fix`, `heal-fix`,
+and `doctor-write`; no variadic recipe forwards arbitrary arguments.
+
+Choose fallback only during preflight when `just` is absent or wrong-version, or
+the applicable command file is absent or unparseable. Use
+`node harness-scripts/harness.mjs <verb>` in that case. Exit 1 from a recipe is a
+failed gate and exit 2 requests agent re-engagement; never rerun either through
+fallback. Recipe stdout and stderr remain visible, including repair and guard
+records. Raw Node remains the CI, local-hook, host-hook, installer-delegation,
+bootstrap, compatibility, and missing-dispatcher recovery contract.
 
 ## For agents
 

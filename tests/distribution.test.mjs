@@ -19,6 +19,7 @@ const CATALOG_PATH = resolve(
   REPO_ROOT,
   '.github/skills/scaffold-harness/references/adoption-profiles.json',
 );
+const MIRROR_COMMAND_FILES = ['harness.just', 'justfile', 'just.repo.just'];
 const packageJson = JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'), 'utf8'));
 
 function readCatalog(root = REPO_ROOT) {
@@ -129,7 +130,8 @@ function mirrorPackageBoundary(root, expectedStatus = 'complete') {
   const mirrorCatalog = readCatalog(root);
   const catalogSources = [...new Set(Object.values(mirrorCatalog.artifacts)
     .flatMap((artifact) => artifact.source ? [artifact.source] : []))];
-  const missingSources = catalogSources.filter((source) => !existsSync(resolve(root, source)));
+  const requiredSources = [...new Set([...catalogSources, ...MIRROR_COMMAND_FILES])];
+  const missingSources = requiredSources.filter((source) => !existsSync(resolve(root, source)));
   let functionalChecksPassed = false;
   if (missingSources.length === 0) {
     const planTarget = mkdtempSync(join(tmpdir(), 'starter-harness-mirror-plan-'));
@@ -192,6 +194,7 @@ function stageMirror(target) {
     'ADOPTING.md',
     'LICENSE',
     'package.json',
+    ...MIRROR_COMMAND_FILES,
     '.gitignore',
     '.gitattributes',
   ]) {
@@ -267,6 +270,9 @@ test('npm package closure includes catalog sources and executable metadata', () 
   for (const path of requiredPaths) {
     assert.ok(packedFiles.has(path), `npm package is missing ${path}`);
   }
+  assert.ok(packedFiles.has('harness.just'), 'npm package is missing generated-safe harness.just');
+  assert.ok(packedFiles.has('justfile'), 'npm package is missing the conditional adapter source');
+  assert.equal(packedFiles.has('just.repo.just'), false, 'npm package must not contain source-only just.repo.just');
   for (const path of [
     '.github/skills/scaffold-harness/references/starter-harness/index.md',
     '.github/skills/scaffold-harness/references/starter-harness/architecture.md',
@@ -409,6 +415,9 @@ test('local Git package infers the executable and forwards full-profile argument
 test('mirror workflow covers package triggers, copy, boundary gate, and credential scope', () => {
   const workflow = readFileSync(resolve(REPO_ROOT, '.github/workflows/sync-starter-kit.yml'), 'utf8');
   assert.match(workflow, /- 'package\.json'/);
+  for (const commandFile of MIRROR_COMMAND_FILES) {
+    assert.ok(workflow.includes(`- '${commandFile}'`), `mirror trigger is missing ${commandFile}`);
+  }
   assert.match(workflow, /- 'installer\/\*\*'/);
   assert.match(workflow, /rsync -a --delete source\/installer\/ target\/installer\//);
   assert.match(workflow, /source\/package\.json target\//);
@@ -418,6 +427,7 @@ test('mirror workflow covers package triggers, copy, boundary gate, and credenti
   assert.match(workflow, /source\/\.github\/workflows\/validate\.yml/);
   assert.match(workflow, /source\/\.githooks\/pre-commit/);
   assert.match(workflow, /source\/\.github\/hooks\/hooks\.json/);
+  assert.match(workflow, /cp source\/harness\.just source\/justfile source\/just\.repo\.just target\//);
   assert.doesNotMatch(workflow, /metadata-only/);
 
   const boundaryIndex = workflow.indexOf('node tests/distribution.test.mjs --mirror-boundary');
@@ -538,7 +548,7 @@ test('workflow-equivalent staged mirror is a complete, valid Git package', () =>
   }
 });
 
-test('mirror boundary rejects missing modules and any missing catalog source', () => {
+test('mirror boundary rejects missing modules and any missing catalog or command source', () => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'starter-harness-mirror-negative-'));
   try {
     stageMirror(temporaryRoot);
@@ -554,6 +564,16 @@ test('mirror boundary rejects missing modules and any missing catalog source', (
       () => mirrorPackageBoundary(temporaryRoot),
       /mirror package status is metadata-only/,
     );
+
+    for (const commandFile of MIRROR_COMMAND_FILES) {
+      stageMirror(temporaryRoot);
+      rmSync(resolve(temporaryRoot, commandFile));
+      assert.throws(
+        () => mirrorPackageBoundary(temporaryRoot),
+        new RegExp(`mirror package status is metadata-only; missing catalog sources: .*${commandFile.replaceAll('.', '\\.')} `
+          .trim()),
+      );
+    }
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true });
   }

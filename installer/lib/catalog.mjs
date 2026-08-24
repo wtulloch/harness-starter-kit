@@ -19,6 +19,13 @@ const CAPABILITIES = new Set([
   'generator-vscode-adapter',
   'hook-adapter',
 ]);
+const OPERATIONS = new Set([
+  'append-lines',
+  'copy',
+  'create-command-adapter',
+  'reconcile-template',
+  'template',
+]);
 const GENERATOR_SKILL = '.github/skills/build-harness/SKILL.md';
 
 function isContained(root, candidate) {
@@ -32,6 +39,10 @@ export function validateCatalog(catalog, packageRoot = PACKAGE_ROOT) {
   if (!catalog.profiles?.[catalog.defaultProfile]) errors.push('invalid default profile');
 
   for (const [id, artifact] of Object.entries(catalog.artifacts ?? {})) {
+    if (!artifact || typeof artifact !== 'object') {
+      errors.push(`artifact ${id} has invalid metadata`);
+      continue;
+    }
     if (!Array.isArray(artifact.hosts) || artifact.hosts.length === 0) {
       errors.push(`artifact ${id} has invalid hosts`);
     } else {
@@ -42,6 +53,43 @@ export function validateCatalog(catalog, packageRoot = PACKAGE_ROOT) {
     }
     if (!CAPABILITIES.has(artifact.capability)) {
       errors.push(`artifact ${id} has unknown capability ${artifact.capability}`);
+    }
+    const validTarget = typeof artifact.target === 'string' && artifact.target.length > 0;
+    if (!validTarget) {
+      errors.push(`artifact ${id} has invalid target`);
+    } else if (!isContained(packageRoot, resolve(packageRoot, artifact.target))) {
+      errors.push(`artifact ${id} target escapes package root`);
+    }
+    if (!OPERATIONS.has(artifact.operation)) {
+      errors.push(`artifact ${id} has unknown operation ${artifact.operation}`);
+      continue;
+    }
+    if (artifact.operation === 'append-lines') {
+      if (artifact.source !== undefined || !Array.isArray(artifact.lines)
+        || artifact.lines.length === 0
+        || artifact.lines.some((line) => typeof line !== 'string' || line.length === 0)) {
+        errors.push(`append-lines artifact ${id} has invalid operation metadata`);
+      }
+      continue;
+    }
+    if (typeof artifact.source !== 'string' || artifact.source.length === 0) {
+      errors.push(`artifact ${id} has invalid source`);
+    } else if (!existsSync(resolve(packageRoot, artifact.source))) {
+      errors.push(`artifact ${id} source is missing`);
+    }
+    if (artifact.lines !== undefined) errors.push(`artifact ${id} has invalid operation metadata`);
+    if (artifact.operation === 'create-command-adapter') {
+      if (!Array.isArray(artifact.candidates) || artifact.candidates.length === 0
+        || artifact.candidates.some((name) => typeof name !== 'string' || name.length === 0
+          || name.includes('/') || name.includes('\\'))
+        || new Set(artifact.candidates.map((name) => String(name).toLowerCase())).size !== artifact.candidates.length
+        || !validTarget
+        || !artifact.candidates.some((name) => typeof name === 'string'
+          && name.toLowerCase() === artifact.target.toLowerCase())) {
+        errors.push(`create-command-adapter artifact ${id} has invalid operation metadata`);
+      }
+    } else if (artifact.candidates !== undefined) {
+      errors.push(`artifact ${id} has invalid operation metadata`);
     }
   }
 
@@ -55,11 +103,6 @@ export function validateCatalog(catalog, packageRoot = PACKAGE_ROOT) {
       if (!artifact) {
         errors.push(`profile ${name} references unknown artifact ${id}`);
         continue;
-      }
-      const target = resolve(packageRoot, artifact.target);
-      if (!isContained(packageRoot, target)) errors.push(`artifact ${id} target escapes package root`);
-      if (artifact.source && !existsSync(resolve(packageRoot, artifact.source))) {
-        errors.push(`artifact ${id} source is missing`);
       }
     }
   }

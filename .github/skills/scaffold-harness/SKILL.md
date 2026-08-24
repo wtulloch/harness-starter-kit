@@ -27,6 +27,10 @@ workflow summarization.
 - **Profile-driven fixed artifacts.** Resolve `doc-only`, `standard`, or `full`
   from `.github/skills/scaffold-harness/references/adoption-profiles.json`; never
   maintain another fixed-artifact roster.
+- **Non-destructive command integration.** Standard and full emit `harness.just`.
+  Create the root `justfile` adapter only when no project-owned `justfile`,
+  `Justfile`, or `.justfile` exists; otherwise preserve all recognized files and
+  report `just --justfile harness.just <recipe>`.
 - **Per-phase state persistence.** Keep the committed tracking tiers current
   (`PROGRESS.md` + `features.yml`, plus `state.md` when the initiative opted into
   the third tier) so any interruption is resumable.
@@ -38,8 +42,9 @@ workflow summarization.
 Scan the target repo for: `AGENTS.md`, `PROGRESS.md`, `features.yml`,
 `.github/instructions/`, `.github/prompts/`, `.github/skills/`, `.github/agents/`,
 `knowledge-base/`, `harness/state/`, `harness/incidents.jsonl`, and
-`harness/doctor.yml`. Present a ✅/❌ checklist. Never overwrite unless overwrite
-is approved.
+`harness/doctor.yml`, `harness.just`, and recognized root command files
+(`justfile`, `Justfile`, `.justfile`). Present a ✅/❌ checklist. Never overwrite
+unless overwrite is approved.
 
 Also record the **AGENTS.md reconciliation state**. The presence of `AGENTS.md`
 and `.github/copilot-instructions.md` selects one of four deterministic outcomes
@@ -140,8 +145,19 @@ are cumulative:
 Apply the catalog operation for every selected artifact: `copy` is a verbatim
 source copy, `template` fills placeholders and strips generator headers,
 `reconcile-template` follows Section 2a, and `append-lines` preserves existing
-content while adding only missing lines. Never maintain a second path list in
-this skill. The catalog's executable group is atomic; emit all of it or none.
+content while adding only missing lines. `create-command-adapter` creates and
+manages the root adapter only when no recognized project-owned command file
+exists; otherwise it emits the catalog advisory without writing or claiming a
+root file. Never maintain a second path list in this skill. The catalog's
+executable group, including `harness.just`, is atomic; emit all of it or none.
+
+For standard and full, disclose exact `just 1.58.0` as the preferred interactive
+dependency for humans and coding agents. Before the first recipe, run
+`just --version` and parse the applicable command file with `just --summary` or
+`just --justfile harness.just --summary`. Select the matching
+`node harness-scripts/harness.mjs <verb>` fallback only when that preflight finds
+`just` absent or wrong-version, or the command file absent or unparseable. Never
+fallback after recipe exit 1 or 2. Keep recipe stdout and stderr visible.
 
 When the selected profile includes `harness/doctor.yml`, populate it with `git`
 (always seeded) plus tooling named during the Gather interview. Then scan the
@@ -188,7 +204,9 @@ lines:
 
 ### 4. Report
 
-List what was created vs skipped (already present), and how to invoke each piece.
+List what was created vs skipped (already present), including `harness.just` and
+the conditional root adapter result. Report the applicable preflight, preferred
+recipe invocation, and exact dispatcher fallback.
 
 ## References
 

@@ -11,6 +11,12 @@ your own repository. For what a harness is and how the pieces compose, see
 - Node.js `>=22` is the harness runtime requirement for the installer and the
    dependency-free scripts in `standard` and `full`; a manually copied
    `doc-only` profile needs no harness runtime.
+- Exact `just 1.58.0` is the preferred interactive command dependency for humans
+   and coding agents using `standard` or `full`. Raw Node remains available for
+   CI, hooks, installer delegation, bootstrap, compatibility, and recovery.
+- PowerShell 7 (`pwsh`) on `PATH` is required to use the preferred recipe
+   interface on Windows. Raw Node commands remain the recovery path when
+   PowerShell 7 is unavailable.
 - Copilot CLI installation requirements are separate from the harness Node
    requirement. Install and authenticate the pinned CLI build by its official
    release instructions; do not infer its supported runtime from Node.js `>=22`.
@@ -35,8 +41,8 @@ to be copied manually. The repository is not published to the npm registry.
 Always plan first. For repeatable adoption, use the published version tag:
 
 ```bash
-npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" plan --target .
-npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" init --target . --yes
+npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" plan --target .
+npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" init --target . --yes
 ```
 
 The first `--yes`, before the GitHub package spec, belongs to npx and accepts its
@@ -59,10 +65,10 @@ source and installed hashes in `harness/installation.yml`. Use the same immutabl
 package spec for later inspection and maintenance:
 
 ```bash
-npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" status --target .
-npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" update --target . --yes
-npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" validate --target .
-npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" doctor --target .
+npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" status --target .
+npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" update --target . --yes
+npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" validate --target .
+npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" doctor --target .
 ```
 
 Updates replace unchanged harness-managed scripts, refresh only the sentinel-owned
@@ -79,8 +85,8 @@ Use the dedicated interface in both the plan and mutation when you explicitly
 approve that migration:
 
 ```bash
-npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" plan --target . --migrate-instructions
-npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" init --target . --migrate-instructions --yes
+npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" plan --target . --migrate-instructions
+npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" init --target . --migrate-instructions --yes
 ```
 
 The installer owns only catalog-defined artifacts. The generator remains
@@ -94,7 +100,7 @@ state. Starter architecture, conventions, and glossary references remain under
 If npx cannot infer the executable, select the package and binary explicitly:
 
 ```bash
-npm exec --yes --package="github:wtulloch/harness-starter-kit#v0.7.3" -- starter-harness plan --target .
+npm exec --yes --package="github:wtulloch/harness-starter-kit#v0.8.0" -- starter-harness plan --target .
 ```
 
 If npm's temporary Git clone fails, verify direct Git access and run the installer
@@ -103,7 +109,7 @@ from an inspected checkout. Keep the checkout pinned to the same release tag:
 ```bash
 git clone https://github.com/wtulloch/harness-starter-kit.git
 cd harness-starter-kit
-git checkout v0.7.3
+git checkout v0.8.0
 node installer/cli.mjs plan --target /path/to/target
 ```
 
@@ -117,8 +123,8 @@ trailing `--yes` only when you are ready to write.
 1. Plan and initialize the `full` profile with the same pinned package version:
 
    ```bash
-   npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" plan --target . --profile full
-   npx --yes "github:wtulloch/harness-starter-kit#v0.7.3" init --target . --profile full --yes
+   npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" plan --target . --profile full
+   npx --yes "github:wtulloch/harness-starter-kit#v0.8.0" init --target . --profile full --yes
    ```
 
 2. Open or reload the target in a supported host so Agent Skill discovery sees
@@ -196,6 +202,9 @@ The generator reads that catalog directly:
 
 - `doc-only` emits the fixed Layer 0 foundation with no executable artifacts.
 - `standard` adds the complete executable group plus doctor and guard manifests.
+- `standard` also installs managed `harness.just`. When no recognized root
+   command file exists, it creates and owns a root `justfile` adapter. Existing
+   project-owned `justfile`, `Justfile`, and `.justfile` files remain untouched.
 - `full` is the default and adds the validation workflow, inert local pre-commit hook, GitHub
    Copilot agent-hooks configuration, and the complete `/build-harness`
    bootstrap: canonical skill, optional agent, instructions and references,
@@ -220,6 +229,8 @@ package. Manual template copying remains available for constrained environments:
 | `harness/incidents.jsonl` | `.github/skills/scaffold-harness/assets/templates/incidents.jsonl.template` | Empty seed; strip the `{{! ... }}` header |
 | `harness/doctor.yml` | `.github/skills/scaffold-harness/assets/templates/doctor.yml.template` | Populated during the interview (git always seeded); default-emitted like the incidents log, not gated behind an opt-in |
 | `harness/guards.yml` | `.github/skills/scaffold-harness/assets/templates/guards.yml.template` | Default-emitted; declares the loop guards `guard.mjs` evaluates — without it the "re-run heal at most 3 times" rule in `AGENTS.md` has nothing enforcing it |
+| `harness.just` | `harness.just` | Standard/full managed recipe menu for humans and coding agents |
+| `justfile` | `justfile` | Created and managed only when no project-owned `justfile`, `Justfile`, or `.justfile` exists |
 
 Strip each template's leading `{{! ... }}` generator-header lines on emit (they are
 not valid content). Add a `.gitignore` (ignoring `.harness-local/` and optional
@@ -254,6 +265,44 @@ invocation rather than one that fails open.
 `harness-scripts/harness.mjs` is a command-verb dispatcher — `node harness-scripts/harness.mjs
 validate` is an alias for `node harness-scripts/validate-harness.mjs` (raw calls stay the
 fail-open baseline).
+
+### Recipe preflight and fallback
+
+Before the first recipe in a session, require exact `just 1.58.0`, then parse the
+applicable command file:
+
+```bash
+just --version
+just --summary
+```
+
+Use `just --summary` only when the source or installer-created root adapter is
+applicable. For direct generated or brownfield use from the repository root:
+
+```bash
+just --version
+just --justfile harness.just --summary
+just --justfile harness.just validate
+```
+
+Select fallback before recipe execution only when `just` is absent or
+wrong-version, or the applicable command file is absent or unparseable. The exact
+dispatcher fallback is `node harness-scripts/harness.mjs <verb>`; raw leaf
+commands are recovery when the dispatcher is absent. Once a recipe starts, exit
+1 is a failed gate and exit 2 is agent re-engagement. Never rerun either through
+fallback. Keep stdout and stderr visible so `FAIL:`, `REPAIR_JSON:`, `GUARD:`,
+and `GUARD_JSON:` records survive.
+
+| Interactive recipe | Dispatcher fallback | Raw recovery |
+|--------------------|---------------------|--------------|
+| `just validate` | `node harness-scripts/harness.mjs validate` | `node harness-scripts/validate-harness.mjs` |
+| `just heal` | `node harness-scripts/harness.mjs heal` | `node harness-scripts/heal-harness.mjs` |
+| `just doctor` | `node harness-scripts/harness.mjs doctor` | `node harness-scripts/doctor.mjs` |
+| `just session-start` | `node harness-scripts/harness.mjs session-start` | `node harness-scripts/session-start.mjs` |
+| `just session-end` | `node harness-scripts/harness.mjs session-end` | `node harness-scripts/session-end.mjs` |
+
+Use explicit mutation recipes only: `validate-fix`, `heal-fix`, and
+`doctor-write`. No public recipe accepts variadic forwarded arguments.
 
 ### Full-profile automation
 
@@ -312,6 +361,13 @@ clobbers project-owned content, appends rather than overwrites shared files, and
 makes the first validate run advisory so pre-existing noise cannot block you. The
 `scaffold-harness` skill and the `harness-builder` agent both follow this flow;
 `/build-harness` runs it automatically once Phase 0 detects existing files.
+
+Command integration follows the same rule. `harness.just` is managed separately
+for standard/full. If the root has no recognized command file, the installer
+creates a managed `justfile` adapter. If `justfile`, `Justfile`, or `.justfile`
+already exists, every file remains byte-for-byte unchanged; use
+`just --justfile harness.just <recipe>` immediately, or add
+`import? 'harness.just'` yourself if it fits the project's command ownership.
 
 ### 1. Detect — the four-state policy matrix
 
@@ -390,14 +446,13 @@ the normal gating run (`local == CI`).
 
 - Doc-only: open the scaffolded files and confirm frontmatter, links, and the
   session protocols in `AGENTS.md` make sense for your repo.
-- With Node: run `node harness-scripts/validate-harness.mjs` (silent pass / loud fail) —
-  or the verb form `node harness-scripts/harness.mjs validate` — and, if present,
-  `node harness-scripts/session-start.mjs` for the read-only state banner. On a failing
-  validator, `node harness-scripts/harness.mjs heal` re-emits each failure as a structured
-  repair directive (exit 2) so you know exactly what to fix. Before stopping,
-  `node harness-scripts/harness.mjs session-end` prints the wrap-up checklist and, when a
-  recurring incident signature hits the promote threshold, tells you to run the
-  review-session skill.
+- With Node and a successful recipe preflight: use `just validate`,
+   `just session-start`, `just heal`, and `just session-end` (or the explicit
+   `--justfile harness.just` forms for brownfield targets). Exit 1 is a failed
+   gate. Heal re-emits each failure as a structured repair directive and exits 2,
+   so apply the directives and rerun the same recipe at most three times. Stop on
+   `GUARD: heal-loop-cap`. Use the dispatcher and raw recovery commands in the
+   table above only when selected during preflight.
 - The validator also enforces a deterministic **AGENTS.md line budget** (200
   lines by default — tune the `AGENTS_LINE_BUDGET` constant for your repo), a
   conservative **secret-scan** (AWS keys, GitHub/Slack tokens, PEM headers,

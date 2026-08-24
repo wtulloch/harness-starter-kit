@@ -81,9 +81,15 @@ Minimal variant: `symptom` · `detection_signal` · `root_cause` · `remediation
 ### Step C — Classify severity + check recurrence
 
 - Assign `severity` (low/medium/high) as a cost-of-failure proxy.
-- When Node is present, run `node harness-scripts/backpressure-stats.mjs` to see whether this
-  signature (`detection_signal.type` + `root_cause`) is at/over the promotion
-  threshold (default **3** open occurrences → "promote to deterministic").
+- When Node is present, preflight exact `just 1.58.0` and the applicable command
+  file once per session, then run `just backpressure-stats` (direct generated or
+  brownfield form: `just --justfile harness.just backpressure-stats`). If recipe
+  infrastructure is absent, wrong-version, or unparseable, select
+  `node harness-scripts/harness.mjs backpressure-stats` before recipe execution;
+  use `node harness-scripts/backpressure-stats.mjs` only when the dispatcher is
+  absent. Never retry a recipe exit through fallback. Use the result to see
+  whether this signature (`detection_signal.type` + `root_cause`) is at/over the
+  promotion threshold (default **3** open occurrences → "promote to deterministic").
 - High-severity incidents MAY also get a fuller Markdown postmortem at
   `harness/incidents/<id>.md`.
 

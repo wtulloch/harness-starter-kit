@@ -41,24 +41,37 @@ validator + Layer 3 session banner) that runs on plain Node with **no npm instal
 ## Build, lint, and test commands
 
 There is no product build/test toolchain. Validation is doc-first with an optional
-deterministic gate:
+deterministic gate. Fixed `just` recipes are preferred for humans and coding
+agents after one preflight per session:
 
-- Deterministic (optional, preferred when Node is present): `node harness-scripts/harness.mjs validate`
-  (verb form) or the raw `node harness-scripts/validate-harness.mjs` — silent on pass, one
-  loud line + non-zero exit per failing check. The raw call is the fail-open
-  baseline and is exactly what `.github/workflows/validate.yml` runs, so
-  `local == CI` for this gate. Add `--fix` to apply the safe
-  repair subset (quote colon-bearing `description:` values); riskier findings
-  (skill folder/name mismatch, bare `applyTo`) print `SUGGEST:` hints only.
-- Self-heal (optional): `node harness-scripts/harness.mjs heal` (verb form) or the raw
-  `node harness-scripts/heal-harness.mjs` — wraps the validator and, on failure, re-emits each
-  `FAIL:` as a structured repair directive (check, file, expected shape) and exits 2
-  (the L4 agent-reengage code); apply the directives, then re-run to confirm green.
-  Bare `heal` is read-only; the explicit opt-in `heal --fix` forwards to the same
-  autofix subset as `validate --fix` and rewrites those `.github/**` files in place.
-- Session banner (optional): `node harness-scripts/harness.mjs session-start` (verb form) or
-  the raw `node harness-scripts/session-start.mjs` — read-only volatile-state banner for the
-  session-start protocol below.
+1. Require exact output `just 1.58.0` from `just --version`.
+2. Parse the applicable command file with `just --summary` for this source root,
+   or `just --justfile harness.just --summary` for direct generated or brownfield
+   use.
+3. Only when `just` is absent or wrong-version, or the applicable command file is
+   absent or unparseable, select the matching
+   `node harness-scripts/harness.mjs <verb>` fallback before recipe execution.
+
+After preflight succeeds, run the recipe once. Exit 1 is a failed gate; exit 2 is
+agent re-engagement. Never rerun either result through the Node fallback. Keep
+stdout and stderr visible, including `FAIL:`, `REPAIR_JSON:`, `GUARD:`, and
+`GUARD_JSON:` records. Use `just` to list the fixed menu. Mutations stay explicit:
+`validate-fix`, `heal-fix`, and `doctor-write`; there is no variadic recipe.
+
+- Validate: `just validate`; fallback
+  `node harness-scripts/harness.mjs validate`; raw recovery
+  `node harness-scripts/validate-harness.mjs`
+- Heal: `just heal`; fallback `node harness-scripts/harness.mjs heal`; raw
+  recovery `node harness-scripts/heal-harness.mjs`
+- Session banner: `just session-start`; fallback
+  `node harness-scripts/harness.mjs session-start`; raw recovery
+  `node harness-scripts/session-start.mjs`
+- Repository tests: `just test` or focused source recipes such as
+  `just test-installer`
+
+Raw Node remains the CI, local-hook, host-hook, installer-delegation, bootstrap,
+compatibility, and recovery contract. `local == CI` refers to the same underlying
+raw validator and test behavior, not to identical interactive command spelling.
 - Agent-driven (always available): run the [maintain-harness](.github/skills/maintain-harness/SKILL.md)
   skill and surface editor Problems via the `get_errors` tool across changed files.
 - Self-tests for this repo's own scripts (not part of the generator's product
@@ -108,11 +121,11 @@ Before doing any work, establish context in this exact order:
    for previously-verified facts. Committed tracking always wins on conflict —
    host memory is uncommitted, non-portable, and never the record of truth.
 
-Optionally run `node harness-scripts/harness.mjs session-start` (or the raw
-`node harness-scripts/session-start.mjs`) for a deterministic read-only
+After recipe preflight, optionally run `just session-start` for a deterministic read-only
 banner of the volatile state (branch, PROGRESS focus/next/blockers, features
-rollup, active state phase, and incident health). It is an aid — you still
-interpret the state and choose the next action.
+rollup, active state phase, and incident health). Use the dispatcher or raw
+recovery command listed above only when selected during preflight. It is an aid —
+you still interpret the state and choose the next action.
 
 Announce the recovered state (current focus + next step) before proceeding.
 
@@ -125,9 +138,9 @@ Announce the recovered state (current focus + next step) before proceeding.
 4. If the session hit repeated errors, retries, or thrash, run the
    [review-session](.github/skills/review-session/SKILL.md) skill to capture the
    struggle to `harness/incidents.jsonl` and escalate to a deterministic fix.
-5. Green-gate: run `node harness-scripts/harness.mjs heal` (or the raw
-   `node harness-scripts/heal-harness.mjs`); if it exits 2, apply each emitted repair
-   directive and re-run — **at most 3 times**. If a `GUARD: heal-loop-cap` line
+5. Green-gate: after recipe preflight, run `just heal`; if it exits 2, apply each
+  emitted repair directive and re-run the same recipe — **at most 3 times**.
+  Never switch to a fallback after the recipe runs. If a `GUARD: heal-loop-cap` line
    appears, the directive set has stopped changing: stop re-running and escalate to
    the human, naming the unsatisfiable directive. Fail-open: skip when Node is
    absent — the doc harness still stands.
@@ -136,11 +149,13 @@ Announce the recovered state (current focus + next step) before proceeding.
    (onboarding, build/test commands) live only in memory — it must also land in
    committed tracking or the knowledge base.
 
-Optionally run `node harness-scripts/harness.mjs session-end` (or the raw
-`node harness-scripts/session-end.mjs`) for a read-only wrap-up checklist that also reads
+After recipe preflight, optionally run `just session-end` for a read-only wrap-up
+checklist that also reads
 `harness/incidents.jsonl`, tells you to run review-session when a recurring
 signature has reached the promote threshold, and reminds you to run the `heal`
-green-gate before stopping.
+green-gate before stopping. Preflight-only fallback is
+`node harness-scripts/harness.mjs session-end`; raw recovery is
+`node harness-scripts/session-end.mjs`.
 
 ## Tracking conventions
 

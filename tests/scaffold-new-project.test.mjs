@@ -30,6 +30,28 @@ import assert from 'node:assert/strict';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PROFILE_CATALOG_PATH = join(ROOT, '.github', 'skills', 'scaffold-harness', 'references', 'adoption-profiles.json');
 const PROFILE_CATALOG = JSON.parse(readFileSync(PROFILE_CATALOG_PATH, 'utf8'));
+const JUST_BIN = process.env.JUST_BIN || 'just';
+const justVersionResult = spawnSync(JUST_BIN, ['--version'], { encoding: 'utf8' });
+const EXACT_JUST = justVersionResult.status === 0 && justVersionResult.stdout.trim() === 'just 1.58.0';
+const JUST_SKIP = EXACT_JUST
+  ? false
+  : `exact just 1.58.0 unavailable (found ${justVersionResult.stdout?.trim() || 'no just executable'})`;
+const GENERATED_RECIPES = [
+  'backpressure-stats',
+  'doctor',
+  'doctor-scan',
+  'doctor-write',
+  'guard',
+  'heal',
+  'heal-fix',
+  'session-end',
+  'session-end-context',
+  'session-start',
+  'session-start-context',
+  'validate',
+  'validate-baseline',
+  'validate-fix',
+];
 
 const BUILD_HARNESS_SKILL_PATH = join(ROOT, '.github', 'skills', 'build-harness', 'SKILL.md');
 const BUILD_HARNESS_SKILL = readFileSync(BUILD_HARNESS_SKILL_PATH, 'utf8');
@@ -65,11 +87,13 @@ const unknownProfileArtifacts = profileEntries.flatMap(([profile, ids]) =>
 const missingProfileSources = Object.entries(PROFILE_CATALOG.artifacts ?? {})
   .filter(([, artifact]) => artifact.source && !existsSync(join(ROOT, artifact.source)))
   .map(([id, artifact]) => `${id}: ${artifact.source}`);
-const operations = new Set(['append-lines', 'copy', 'reconcile-template', 'template']);
+const operations = new Set(['append-lines', 'copy', 'create-command-adapter', 'reconcile-template', 'template']);
 const malformedArtifacts = Object.entries(PROFILE_CATALOG.artifacts ?? {})
   .filter(([, artifact]) => !artifact.target || !operations.has(artifact.operation)
     || (artifact.operation === 'append-lines' && (!Array.isArray(artifact.lines) || artifact.lines.length === 0))
-    || (artifact.operation !== 'append-lines' && !artifact.source))
+    || (artifact.operation !== 'append-lines' && !artifact.source)
+    || (artifact.operation === 'create-command-adapter'
+      && (!Array.isArray(artifact.candidates) || artifact.candidates.length === 0)))
   .map(([id]) => id);
 const isSubset = (left, right) => left.every((id) => right.includes(id));
 const atomicGroupsSplit = profileEntries.flatMap(([profile, ids]) =>
@@ -149,6 +173,17 @@ const customizationGuidance = readFileSync(join(ROOT, '.github', 'instructions',
 const architectureGuidance = readFileSync(join(ROOT, '.github', 'skills', 'scaffold-harness', 'references', 'starter-harness', 'architecture.md'), 'utf8');
 const readmeGuidance = readFileSync(join(ROOT, 'README.md'), 'utf8');
 const adoptingGuidance = readFileSync(join(ROOT, 'ADOPTING.md'), 'utf8');
+const agentsGuidance = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8');
+const agentsTemplateGuidance = readFileSync(join(ROOT, '.github', 'skills', 'scaffold-harness', 'assets', 'templates', 'AGENTS.md.template'), 'utf8');
+const executableGuidance = readFileSync(join(ROOT, '.github', 'instructions', 'executable-layer.instructions.md'), 'utf8');
+const scaffoldGuidance = readFileSync(join(ROOT, '.github', 'skills', 'scaffold-harness', 'SKILL.md'), 'utf8');
+const buildGuidance = readFileSync(join(ROOT, '.github', 'skills', 'build-harness', 'SKILL.md'), 'utf8');
+const builderGuidance = readFileSync(join(ROOT, '.github', 'agents', 'harness-builder.agent.md'), 'utf8');
+const maintainGuidance = readFileSync(join(ROOT, '.github', 'skills', 'maintain-harness', 'SKILL.md'), 'utf8');
+const reviewSessionGuidance = readFileSync(join(ROOT, '.github', 'skills', 'review-session', 'SKILL.md'), 'utf8');
+const validatorCheckGuidance = readFileSync(join(ROOT, '.github', 'skills', 'review-session', 'references', 'writing-a-validator-check.md'), 'utf8');
+const toolchainGuidance = readFileSync(join(ROOT, '.github', 'skills', 'scaffold-harness', 'references', 'toolchain-detection.md'), 'utf8');
+const glossaryGuidance = readFileSync(join(ROOT, '.github', 'skills', 'scaffold-harness', 'references', 'starter-harness', 'glossary.md'), 'utf8');
 const manualAcceptance = readFileSync(join(ROOT, 'tests', 'scaffold-new-project.test.md'), 'utf8');
 
 check('dual-host-customization-guidance', /shared modular-instruction trigger/i.test(customizationGuidance)
@@ -184,6 +219,62 @@ check('dual-host-manual-acceptance-contract', [
   /Remove-Item \.github\/hooks\/acceptance-capture\.json -Force/,
   /SKIP:/,
 ].every((claim) => claim.test(manualAcceptance)));
+check('just-manual-acceptance-contract', [
+  /just 1\.58\.0/,
+  /just --justfile harness\.just --summary/,
+  /just --justfile harness\.just <recipe>/,
+  /node harness-scripts\/harness\.mjs <verb>/,
+  /just\.repo\.just.+source-only/is,
+  /host hooks.+raw Node/is,
+].every((claim) => claim.test(manualAcceptance)));
+check('just-agent-routing-guidance', [agentsGuidance, agentsTemplateGuidance, executableGuidance]
+  .every((guidance) => /just 1\.58\.0/.test(guidance)
+    && /just --version/.test(guidance)
+    && /just --justfile harness\.just --summary/.test(guidance)
+    && /exit 1.+failed gate/is.test(guidance)
+    && /exit 2.+agent re-engagement/is.test(guidance)
+    && /never.+fallback/is.test(guidance)
+    && /REPAIR_JSON:.+GUARD_JSON:/s.test(guidance)));
+check('just-generator-ownership-guidance', [scaffoldGuidance, buildGuidance, builderGuidance]
+  .every((guidance) => /harness\.just/.test(guidance)
+    && /justfile/.test(guidance)
+    && /project-owned/.test(guidance)
+    && /just\s+1\.58\.0/.test(guidance)));
+check('just-public-routing-guidance', [readmeGuidance, adoptingGuidance, architectureGuidance]
+  .every((guidance) => /humans\s+and\s+coding\s+agents/.test(guidance)
+    && /just --justfile harness\.just <recipe>/.test(guidance)
+    && /exit 1.+failed\s+gate/is.test(guidance)
+    && /exit 2.+agent re-engagement/is.test(guidance)
+    && /CI.+hook.+installer/is.test(guidance)));
+check('just-maintenance-routing-guidance', /just --version/.test(maintainGuidance)
+  && /just --justfile harness\.just --summary/.test(maintainGuidance)
+  && /just --justfile harness\.just validate/.test(maintainGuidance)
+  && /node harness-scripts\/harness\.mjs validate/.test(maintainGuidance)
+  && /Never\s+rerun exit 1 or 2 through fallback/.test(maintainGuidance));
+check('just-review-session-routing-guidance', /just 1\.58\.0/.test(reviewSessionGuidance)
+  && /just --justfile harness\.just backpressure-stats/.test(reviewSessionGuidance)
+  && /node harness-scripts\/harness\.mjs backpressure-stats/.test(reviewSessionGuidance)
+  && /Never retry a recipe exit through fallback/.test(reviewSessionGuidance));
+check('just-validator-check-routing-guidance', /just 1\.58\.0/.test(validatorCheckGuidance)
+  && /just --justfile harness\.just backpressure-stats/.test(validatorCheckGuidance)
+  && /node harness-scripts\/harness\.mjs backpressure-stats/.test(validatorCheckGuidance)
+  && /backpressure-stats\.mjs` only when the dispatcher is\s+absent/.test(validatorCheckGuidance)
+  && /Do not retry a recipe exit through fallback/.test(validatorCheckGuidance));
+check('just-toolchain-routing-guidance', /`doctor-write` recipe/.test(toolchainGuidance)
+  && /node harness-scripts\/harness\.mjs doctor --scan --write/.test(toolchainGuidance)
+  && /doctor\.mjs --scan --write` only when the dispatcher is\s+absent/.test(toolchainGuidance)
+  && /Never switch to fallback after recipe execution/.test(toolchainGuidance));
+check('just-glossary-routing-guidance', /validate-fix.+heal-fix.+doctor-write/s.test(glossaryGuidance)
+  && /node harness-scripts\/harness\.mjs <verb>/.test(glossaryGuidance)
+  && /selected\s+before recipe execution only/.test(glossaryGuidance)
+  && /Recipe exits 1 and 2.+never trigger fallback/s.test(glossaryGuidance)
+  && /CI, local hooks, host hooks, installer delegation, bootstrap,\s+compatibility, and recovery/.test(glossaryGuidance));
+const sourceHooksText = readFileSync(join(ROOT, '.github', 'hooks', 'hooks.json'), 'utf8');
+const sourceHooks = JSON.parse(sourceHooksText);
+const sourceHookCommands = Object.values(sourceHooks.hooks ?? {}).flatMap((entries) => entries)
+  .map((entry) => entry.command);
+check('host-hooks-remain-raw-node', !/\bjust\b/.test(sourceHooksText)
+  && sourceHookCommands.every((command) => /^node harness-scripts\/[a-z-]+\.mjs(?:\s|$)/.test(command)));
 
 // --- Placeholder substitution for the human/agent-fill template blanks. --------
 const MAP = {
@@ -230,6 +321,10 @@ const emitProfile = (target, profile = PROFILE_CATALOG.defaultProfile) => {
   for (const artifact of profileArtifacts(profile)) {
     if (artifact.operation === 'copy') {
       emitFromSource(target, artifact.target);
+    } else if (artifact.operation === 'create-command-adapter') {
+      if (!artifact.candidates.some((candidate) => existsSync(join(target, candidate)))) {
+        emitFromSource(target, artifact.target);
+      }
     } else if (artifact.operation === 'template' || artifact.operation === 'reconcile-template') {
       emitFromTemplate(target, artifact.target, artifact.source);
     } else if (artifact.operation === 'append-lines') {
@@ -271,6 +366,20 @@ function runNode(target, scriptRel, args = []) {
   // branch that discarded stderr would hide them.
   const r = spawnSync('node', [scriptRel, ...args], { cwd: target, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   return { code: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+}
+
+function runJust(target, args, env = {}) {
+  const result = spawnSync(JUST_BIN, args, {
+    cwd: target,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  return {
+    code: result.status ?? 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
 }
 
 function listTree(dir, base = dir, out = []) {
@@ -364,6 +473,7 @@ try {
 
   // Stage 4a2 — a valid .github/hooks/hooks.json (Check 13) still validates clean.
   emitFromSource(target, '.github/hooks/hooks.json');
+  check('emitted-host-hooks-byte-identical', readFileSync(join(target, '.github', 'hooks', 'hooks.json'), 'utf8') === sourceHooksText);
   const vHooks = runNode(target, 'harness-scripts/validate-harness.mjs');
   check('validator-hooks-config-clean', vHooks.code === 0, `exit ${vHooks.code}${vHooks.stderr ? ' — ' + vHooks.stderr.trim() : ''}`);
 
@@ -939,6 +1049,9 @@ try {
       sessionEnd: [{ type: 'command', command: 'node harness-scripts/session-end.mjs' }],
     },
   ]) {
+    const commands = Object.values(hooks).flatMap((entries) => entries).map((entry) => entry.command);
+    exactHostEventsClean &&= commands.every((command) => /^node harness-scripts\/[a-z-]+\.mjs(?:\s|$)/.test(command)
+      && !/\bjust\b/.test(command));
     writeFileSync(hooksConfig, JSON.stringify({ version: 1, hooks }));
     exactHostEventsClean &&= runNode(target, 'harness-scripts/validate-harness.mjs').code === 0;
   }
@@ -1077,6 +1190,7 @@ try {
       .map((e) => `${dir}/${e.name}`);
   };
   const emitArtifacts = [
+    ...['harness.just', 'justfile'].filter((path) => existsSync(join(target, path))),
     ...readdirSync(join(target, 'harness-scripts')).filter((f) => f.endsWith('.mjs')).map((f) => `harness-scripts/${f}`),
     ...topLevel('harness'),
     ...topLevel('.github/workflows'),
@@ -1159,7 +1273,10 @@ try {
     && existsSync(join(target2, 'harness', 'incidents.jsonl')));
   check('profile-doc-only-executable-absent', !existsSync(join(target2, 'harness-scripts'))
     && !existsSync(join(target2, 'harness', 'doctor.yml'))
-    && !existsSync(join(target2, 'harness', 'guards.yml')));
+    && !existsSync(join(target2, 'harness', 'guards.yml'))
+    && !existsSync(join(target2, 'harness.just'))
+    && !existsSync(join(target2, 'justfile'))
+    && !existsSync(join(target2, 'just.repo.just')));
 } finally {
   if (target2) rmSync(target2, { recursive: true, force: true });
 }
@@ -1170,6 +1287,9 @@ try {
   const executableTargets = PROFILE_CATALOG.atomicGroups['executable-layer']
     .map((id) => PROFILE_CATALOG.artifacts[id].target);
   check('profile-standard-executable-present', executableTargets.every((path) => existsSync(join(target3, path))));
+  check('profile-standard-command-adapter-present', existsSync(join(target3, 'harness.just'))
+    && existsSync(join(target3, 'justfile'))
+    && !existsSync(join(target3, 'just.repo.just')));
   check('profile-standard-automation-absent', !existsSync(join(target3, '.github', 'workflows', 'validate.yml'))
     && !existsSync(join(target3, '.githooks', 'pre-commit'))
     && !existsSync(join(target3, '.github', 'hooks', 'hooks.json')));
@@ -1184,11 +1304,104 @@ try {
     && existsSync(join(targetFull, '.github', 'workflows', 'validate.yml'))
     && existsSync(join(targetFull, '.githooks', 'pre-commit'))
     && existsSync(join(targetFull, '.github', 'hooks', 'hooks.json'))
+    && existsSync(join(targetFull, 'harness.just'))
+    && existsSync(join(targetFull, 'justfile'))
+    && !existsSync(join(targetFull, 'just.repo.just'))
     && existsSync(join(targetFull, '.github', 'skills', 'build-harness', 'SKILL.md')));
   check('profile-full-hook-inactive', !existsSync(join(targetFull, '.git')));
 } finally {
   if (targetFull) rmSync(targetFull, { recursive: true, force: true });
 }
+
+for (const candidate of ['justfile', '.justfile']) {
+  let brownfieldCommandTarget;
+  try {
+    brownfieldCommandTarget = mkdtempSync(join(tmpdir(), 'harness-command-brownfield-'));
+    const projectCommand = `# project-owned ${candidate}\n`;
+    writeFileSync(join(brownfieldCommandTarget, candidate), projectCommand);
+    emitProfile(brownfieldCommandTarget, 'standard');
+    check(`brownfield-${candidate}-preserved`, readFileSync(join(brownfieldCommandTarget, candidate), 'utf8') === projectCommand
+      && existsSync(join(brownfieldCommandTarget, 'harness.just'))
+      && (candidate === 'justfile' || !existsSync(join(brownfieldCommandTarget, 'justfile'))));
+  } finally {
+    if (brownfieldCommandTarget) rmSync(brownfieldCommandTarget, { recursive: true, force: true });
+  }
+}
+
+test('generated harness.just parses, preserves exits and output, and matches raw dispatch', { skip: JUST_SKIP }, () => {
+  const recipeTarget = scaffoldFixture('standard');
+  const rawTarget = scaffoldFixture('standard');
+  try {
+    const commandFile = join(recipeTarget, 'harness.just');
+    const summary = runJust(recipeTarget, ['--justfile', commandFile, '--summary']);
+    assert.equal(summary.code, 0, summary.stderr || summary.stdout);
+    assert.deepEqual(summary.stdout.trim().split(/\s+/).sort(), GENERATED_RECIPES);
+
+    const healthyRecipe = runJust(recipeTarget, ['--justfile', commandFile, 'validate']);
+    const healthyRaw = runNode(recipeTarget, 'harness-scripts/harness.mjs', ['validate']);
+    assert.deepEqual(healthyRecipe, healthyRaw);
+    assert.deepEqual(healthyRecipe, { code: 0, stdout: '', stderr: '' });
+
+    const beforeSessions = listTree(recipeTarget);
+    const sessionStart = runJust(recipeTarget, ['--justfile', commandFile, 'session-start']);
+    const sessionStartContext = runJust(recipeTarget, ['--justfile', commandFile, 'session-start-context']);
+    const sessionEnd = runJust(recipeTarget, ['--justfile', commandFile, 'session-end']);
+    assert.equal(sessionStart.code, 0);
+    assert.match(sessionStart.stdout, /Harness session start/);
+    assert.equal(sessionStartContext.code, 0);
+    assert.match(sessionStartContext.stdout, /"additionalContext"/);
+    assert.equal(sessionEnd.code, 0);
+    assert.match(sessionEnd.stdout, /Harness session end/);
+    assert.deepEqual(listTree(recipeTarget), beforeSessions);
+
+    for (const fixture of [recipeTarget, rawTarget]) {
+      const fault = join(fixture, 'knowledge-base', '_just-fault.md');
+      mkdirSync(dirname(fault), { recursive: true });
+      writeFileSync(fault, '# fault\n\n[broken](missing.md)\n');
+    }
+    const failedRecipe = runJust(recipeTarget, ['--justfile', commandFile, 'validate']);
+    const failedRaw = runNode(rawTarget, 'harness-scripts/harness.mjs', ['validate']);
+    assert.equal(failedRecipe.code, 1);
+    assert.equal(failedRaw.code, 1);
+    assert.match(failedRecipe.stderr, /FAIL: link/);
+    assert.match(failedRaw.stderr, /FAIL: link/);
+
+    const healRecipe = runJust(recipeTarget, ['--justfile', commandFile, 'heal']);
+    const healRaw = runNode(rawTarget, 'harness-scripts/harness.mjs', ['heal']);
+    assert.equal(healRecipe.code, 2);
+    assert.equal(healRaw.code, 2);
+    assert.match(healRecipe.stdout, /REPAIR_JSON:/);
+    assert.match(healRaw.stdout, /REPAIR_JSON:/);
+
+    const remainingCycles = [1, 2, 3].map(() => runJust(recipeTarget, ['--justfile', commandFile, 'heal']));
+    assert.ok(remainingCycles.slice(0, 2).every((cycle) => cycle.code === 2 && /REPAIR_JSON:/.test(cycle.stdout)));
+    assert.equal(remainingCycles[2].code, 2);
+    assert.match(remainingCycles[2].stderr, /GUARD: heal-loop-cap/);
+    assert.match(remainingCycles[2].stderr, /GUARD_JSON:/);
+    assert.doesNotMatch(remainingCycles[2].stdout, /REPAIR_JSON:/);
+
+    const guard = runJust(recipeTarget, ['--justfile', commandFile, 'guard']);
+    assert.equal(guard.code, 2);
+    assert.match(`${guard.stdout}${guard.stderr}`, /heal-loop-cap/);
+  } finally {
+    rmSync(recipeTarget, { recursive: true, force: true });
+    rmSync(rawTarget, { recursive: true, force: true });
+  }
+});
+
+test('brownfield command files use explicit generated-safe invocation', { skip: JUST_SKIP }, () => {
+  const target = mkdtempSync(join(tmpdir(), 'harness-command-explicit-'));
+  try {
+    writeFileSync(join(target, 'justfile'), "default:\n  @echo project-owned\n");
+    emitProfile(target, 'standard');
+    const summary = runJust(target, ['--justfile', join(target, 'harness.just'), '--summary']);
+    assert.equal(summary.code, 0, summary.stderr || summary.stdout);
+    assert.deepEqual(summary.stdout.trim().split(/\s+/).sort(), GENERATED_RECIPES);
+    assert.equal(readFileSync(join(target, 'justfile'), 'utf8'), "default:\n  @echo project-owned\n");
+  } finally {
+    rmSync(target, { recursive: true, force: true });
+  }
+});
 
 // --- Location-agnostic ROOT resolution (findRepoRoot anchor-search). -----------
 // Proves the executable layer still finds the repo root when harness-scripts/ is

@@ -2,9 +2,13 @@
 
 The single source of truth for turning a target repo's manifests into
 `harness/doctor.yml` `tools:` entries during brownfield adoption. Both the
-agent-driven adoption path and the opt-in
-`node harness-scripts/harness.mjs doctor --scan --write` writer read this one
-table so the detection stays consistent.
+agent-driven adoption path and the explicit `doctor-write` recipe read this one
+table so the detection stays consistent. Before the first recipe in a session,
+require exact `just 1.58.0` and parse the applicable command file. If that
+preflight fails, use exactly
+`node harness-scripts/harness.mjs doctor --scan --write`; use raw
+`node harness-scripts/doctor.mjs --scan --write` only when the dispatcher is
+absent. Never switch to fallback after recipe execution.
 
 This reference ships with the [scaffold-harness](../SKILL.md) skill so it travels
 with the generator into any repo that adopts the harness.

@@ -57,6 +57,7 @@
   },
   "atomicGroups": {
     "executable-layer": [
+      "harness-just",
       "signature-script",
       "banner-script",
       "validator-script",
@@ -147,6 +148,21 @@
       "lines": [
         "* text=auto eol=lf"
       ]
+    },
+    "harness-just": {
+      "capability": "executable-layer",
+      "hosts": ["shared"],
+      "source": "harness.just",
+      "target": "harness.just",
+      "operation": "copy"
+    },
+    "root-just-adapter": {
+      "capability": "executable-layer",
+      "hosts": ["shared"],
+      "source": "justfile",
+      "target": "justfile",
+      "operation": "create-command-adapter",
+      "candidates": ["justfile", ".justfile"]
     },
     "signature-script": {
       "capability": "executable-layer",
@@ -438,6 +454,8 @@
       "incident-log",
       "gitignore-lines",
       "gitattributes-lines",
+      "harness-just",
+      "root-just-adapter",
       "signature-script",
       "banner-script",
       "validator-script",
@@ -458,6 +476,8 @@
       "incident-log",
       "gitignore-lines",
       "gitattributes-lines",
+      "harness-just",
+      "root-just-adapter",
       "signature-script",
       "banner-script",
       "validator-script",

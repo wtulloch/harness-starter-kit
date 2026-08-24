@@ -36,8 +36,30 @@ subagent that returns a single output.
 `scripts/`, `references/`, and `assets/`, with progressive loading. The folder name
 must match the `name` field.
 
-**Generator prompt** — The `build-harness` prompt: a harness component that *generates*
-the rest of the harness into a target repo (self-hosting scaffold).
+**Build-harness generator** — The canonical `build-harness` Agent Skill that
+generates the rest of the harness into a target repo. The optional
+`harness-builder` persona refines execution but does not own a second workflow.
+
+**Recipe facade** — The fixed `harness.just` command menu preferred by humans and
+coding agents after exact `just 1.58.0` and command-file parse preflight. The
+source root adapter also imports source-only `just.repo.just` recipes. Mutation
+uses explicit names (`validate-fix`, `heal-fix`, `doctor-write`), never variadic
+forwarding.
+
+**Conditional root adapter** — A root `justfile` created and managed only when no
+project-owned `justfile`, `Justfile`, or `.justfile` exists. Brownfield projects
+keep those files byte-for-byte and invoke
+`just --justfile harness.just <recipe>` directly.
+
+**Dispatcher fallback** — `node harness-scripts/harness.mjs <verb>`, selected
+before recipe execution only when `just` is absent or wrong-version, or the
+applicable command file is absent or unparseable. Recipe exits 1 and 2 are
+semantic outcomes and never trigger fallback.
+
+**Raw automation identity** — Direct `node harness-scripts/<file>.mjs` commands
+used by CI, local hooks, host hooks, installer delegation, bootstrap,
+compatibility, and recovery when the dispatcher is absent. Recipes and the
+dispatcher reach the same leaf behavior.
 
 **State file** (`state.md`) — The per-initiative YAML-in-markdown record
 (project / current / transition_log / session_log / artifacts) under committed
@@ -76,8 +98,8 @@ this repo's always-present harness is the doc layer (Layer 0).
 
 **L1 Constraint ("skeleton")** — Deterministic, no LLM. Linters, schema/structure
 checks, boundary rules. Cheap, tokenless, zero false positives; slow-changing;
-owned by architecture. *This repo's `harness-scripts/validate-harness.mjs` fills L1 (also
-reachable via `node harness-scripts/harness.mjs validate`).*
+owned by architecture. *This repo's `harness-scripts/validate-harness.mjs` fills
+L1, normally reached interactively through `just validate` after preflight.*
 
 **L2 Context ("memory")** — What the model sees: AGENTS.md, skills, knowledge
 base, the tracking scratchpad. Concise beats comprehensive. Changes per feature;

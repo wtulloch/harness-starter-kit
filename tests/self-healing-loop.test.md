@@ -28,11 +28,15 @@ the optional executable layer implement together.
 |---|-------------|-------|
 | P1 | `node` on PATH (the loop is the optional executable layer) | `node --version` prints a version |
 | P2 | This repo is open with its scripts + incident log present | `harness-scripts/backpressure-stats.mjs`, `harness-scripts/heal-harness.mjs`, and `harness/incidents.jsonl` exist |
+| P3 | Exact `just` for recipe acceptance | `just --version` prints `just 1.58.0` |
 
 > If Node is absent, the loop degrades to the doc-only workflow: the
 > [review-session](../.github/skills/review-session/SKILL.md) skill still records
 > incidents and reasons about recurrence by hand. Skip Stages 1–6 and assert the
 > skill's prose steps stand on their own.
+>
+> If exact `just 1.58.0` is absent or incompatible, use the raw dispatcher
+> commands shown in each stage and record recipe acceptance as unavailable.
 
 ---
 
@@ -76,7 +80,7 @@ each with a distinct `id`, matching `detection_signal.type` + `root_cause`, and
 **Action**:
 
 ```pwsh
-node harness-scripts/harness.mjs backpressure-stats
+just backpressure-stats
 ```
 
 **Expected**:
@@ -89,6 +93,9 @@ node harness-scripts/harness.mjs backpressure-stats
 
 > Fail if a 3× signature does **not** cross the promote threshold, or if no stub
 > is emitted.
+>
+> Raw parity: `node harness-scripts/harness.mjs backpressure-stats` must produce
+> the same promote result and exit 0.
 
 ---
 
@@ -122,13 +129,15 @@ new guard. Remove the violation afterward.
 
 ## Stage 5 — Heal surfaces the violation, then confirms re-green
 
-**Action**: With the violation still present, run `node harness-scripts/harness.mjs heal`;
-then remove the violation and run it again.
+**Action**: With the violation still present, run `just heal`; then remove the
+violation and run it again.
 
 **Expected**:
 1. With the violation present: exit **2**, one structured repair directive naming
    the guard, and a trailing `REPAIR_JSON:` line.
 2. After removing the violation: exit **0** and `Heal: harness healthy — no repairs needed.`
+3. Raw parity: `node harness-scripts/harness.mjs heal` preserves the same exit 2
+   directive output while broken and exit 0 healthy output after repair.
 
 - **Result**: ☐ PASS ☐ FAIL
 
@@ -138,7 +147,7 @@ then remove the violation and run it again.
 
 **Action**: Record a `{"type":"resolution","resolves":"<id>"}` line for each of
 the three synthetic incidents (or set their `status` to `remediated`), re-run
-`node harness-scripts/harness.mjs backpressure-stats`, then **revert** the synthetic
+`just backpressure-stats`, then **revert** the synthetic
 incident + resolution lines from `harness/incidents.jsonl`.
 
 **Expected**:
@@ -146,6 +155,17 @@ incident + resolution lines from `harness/incidents.jsonl`.
    closed.
 2. After revert, `git status` shows `harness/incidents.jsonl` unchanged from
    `main` (the synthetic data left no trace).
+
+- **Result**: ☐ PASS ☐ FAIL
+
+### Stage 6a — Bound repeated recipe healing
+
+Reintroduce the same unresolved violation and run `just heal` four times without
+changing the directive set. The first three runs exit 2 with `REPAIR_JSON:`. The
+fourth exits 2 with `GUARD: heal-loop-cap` and `GUARD_JSON:`, omits a duplicate
+`REPAIR_JSON:` block, and tells the operator to stop rerunning. Confirm the raw
+dispatcher remains available as fallback, but do not invoke it after a recipe
+body has already executed because that would consume another attempt.
 
 - **Result**: ☐ PASS ☐ FAIL
 
@@ -162,5 +182,6 @@ incident + resolution lines from `harness/incidents.jsonl`.
 | 4 — guard fails on violation | ☐ PASS ☐ FAIL |
 | 5 — heal + re-green | ☐ PASS ☐ FAIL |
 | 6 — close loop + teardown | ☐ PASS ☐ FAIL |
+| 6a — bounded recipe healing + fallback rule | ☐ PASS ☐ FAIL |
 
 **Overall**: ☐ PASS (every stage PASS) ☐ FAIL

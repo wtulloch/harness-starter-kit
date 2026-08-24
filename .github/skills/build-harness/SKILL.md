@@ -52,6 +52,8 @@ Gather only missing facts, with no more than eight focused questions covering:
 * Code style, conventions, and known hazards
 * Desired agent roles and repeatable skills
 * Required or optional command-line tools beyond Git
+* Whether exact `just 1.58.0` is already available for the preferred interactive
+   command interface used by humans and coding agents
 * Whether phase-aware third-tier state is needed
 * Development workflow: preserve the detected workflow, use no formal workflow,
   or define a custom workflow
@@ -69,7 +71,10 @@ Map detected manifests to tool requirements using
 
 Present a compact specification containing the target, project slug, selected
 profile, overwrite policy, tracking tiers, reconciliation action, and exact
-fixed-artifact plan resolved from the catalog. Include the resolved development
+fixed-artifact plan resolved from the catalog. For standard/full, name
+`harness.just`, the conditional root `justfile` adapter result, exact `just
+1.58.0`, direct brownfield invocation, and preflight-only Node fallback. Include
+the resolved development
 workflow as `existing`, `none`, or `custom`, plus every workflow-specific file
 and directory that would be created.
 
@@ -97,14 +102,22 @@ After confirmation, follow the emit and reconciliation procedure in the
    workflow artifacts independent from `.harness-local/`, which is reserved for
    non-authoritative executable state.
 7. Never activate emitted hooks automatically.
+8. Preserve project-owned `justfile`, `Justfile`, and `.justfile` files. Standard
+   and full always manage `harness.just`; create a root adapter only when the
+   catalog's conditional operation permits it.
 
 ## Gate 5: Validate
 
 Check every selected artifact for existence and expected structure. Validate
 frontmatter, instruction globs, links, profile completeness, workflow artifact
-paths, and the single always-on instruction rule. Run the repository's dependency-free
-harness validator when available. Fix only blocking defects introduced by this
-scaffold, then rerun the narrow check.
+paths, command-file ownership, and the single always-on instruction rule. For
+standard/full, preflight exact `just 1.58.0` plus the applicable command-file
+summary, then prefer `validate` (direct form:
+`just --justfile harness.just validate`). If recipe infrastructure fails
+preflight, use exactly `node harness-scripts/harness.mjs validate`; use the raw
+validator only when the dispatcher is absent. Do not fallback after exit 1 or 2.
+Fix only blocking defects introduced by this scaffold, then rerun the narrow
+check.
 
 ## Gate 6: Summarize
 

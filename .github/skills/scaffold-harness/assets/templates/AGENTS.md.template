@@ -60,6 +60,26 @@ point to a maintain-harness skill instead.}}
 - NEVER commit secrets, tokens, or `.env` files.
 - NEVER create Markdown files to document your changes unless explicitly asked.
 
+## Harness command interface
+
+Fixed `just` recipes are preferred for humans and coding agents when the
+optional executable layer is present. Before the first recipe in a session:
+
+1. Require exact output `just 1.58.0` from `just --version`.
+2. Run `just --summary` when an installer-created root `justfile` is present, or
+  `just --justfile harness.just --summary` for direct generated or brownfield
+  use.
+3. Only when `just` is absent or wrong-version, or the applicable command file is
+  absent or unparseable, select the matching
+  `node harness-scripts/harness.mjs <verb>` fallback before recipe execution.
+
+After preflight succeeds, run the recipe once. Exit 1 is a failed gate; exit 2 is
+agent re-engagement. Never rerun either through fallback. Keep stdout and stderr
+visible, including `FAIL:`, `REPAIR_JSON:`, `GUARD:`, and `GUARD_JSON:`. Mutation
+is explicit through `validate-fix`, `heal-fix`, and `doctor-write`; no variadic
+recipe is supported. Raw Node remains the CI, local-hook, host-hook,
+installer-delegation, bootstrap, compatibility, and recovery contract.
+
 ## Session start protocol (READ FIRST)
 
 1. Read `PROGRESS.md` — current focus, next steps, blockers.
@@ -79,9 +99,13 @@ Announce the recovered state (current focus + next step) before proceeding.
 4. If the session hit repeated errors, retries, or thrash, capture the struggle to
    `harness/incidents.jsonl` (the review-session skill, when present) and escalate
    it to a deterministic fix.
-5. Green-gate (if the optional executable layer is present): run
-   `node harness-scripts/harness.mjs heal` (or the raw `node harness-scripts/heal-harness.mjs`);
-   if it exits 2, apply each emitted repair directive and re-run — at most 3 times.
+5. Green-gate (if the optional executable layer is present): after preflight run
+  `just heal` (direct brownfield form: `just --justfile harness.just heal`). If
+  recipe infrastructure failed preflight, use
+  `node harness-scripts/harness.mjs heal`, or raw recovery
+  `node harness-scripts/heal-harness.mjs` when the dispatcher is absent. If heal
+  exits 2, apply each emitted repair directive and re-run the same interface at
+  most 3 times. Never switch to fallback after recipe execution.
    If a `GUARD: heal-loop-cap` line appears, stop re-running and escalate to the
    human, naming the unsatisfiable directive. Fail-open: skip when Node is absent.
 

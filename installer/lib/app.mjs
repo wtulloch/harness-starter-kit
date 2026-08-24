@@ -21,6 +21,7 @@ function planResult(plan) {
       action: operation.type, path: operation.path, ownership: operation.ownership,
     })),
     conflicts: plan.conflicts,
+    advisories: plan.advisories,
   };
 }
 
@@ -31,6 +32,11 @@ function printResult(result, json) {
   }
   console.log(`${result.command.toUpperCase()}: ${result.profile ?? 'installation'} at ${result.target}`);
   for (const change of result.changes ?? []) console.log(`  ${change.action.padEnd(7)} ${change.path}`);
+  for (const advisory of result.advisories ?? []) {
+    console.log(`ADVISORY: ${advisory.message}`);
+    console.log(`  Optional import: ${advisory.optionalImport}`);
+    console.log(`  Explicit invocation: ${advisory.explicitInvocation}`);
+  }
   for (const conflict of result.conflicts ?? []) console.error(`CONFLICT: ${conflict.path} — ${conflict.reason}`);
 }
 
@@ -61,7 +67,7 @@ export function inspectInstallation(options) {
   return {
     command: 'status', target: plan.target, profile: plan.profile,
     installed: Boolean(plan.installation), clean: drift.length === 0, drift,
-    changes: [], conflicts: drift,
+    changes: [], conflicts: drift, advisories: plan.advisories,
   };
 }
 

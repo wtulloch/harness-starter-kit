@@ -144,6 +144,32 @@ still works doc-only. The doc harness is the always-present source of truth; the
 executables never replace it — they make its already-documented checks
 deterministic.
 
+### Command routing
+
+`harness.just` is the fixed interactive recipe facade for humans and coding
+agents. The source root `justfile` imports it plus source-only `just.repo.just`;
+standard/full targets receive `harness.just` and receive a root adapter only when
+no project-owned `justfile`, `Justfile`, or `.justfile` exists. Brownfield use is
+`just --justfile harness.just <recipe>`.
+
+Before the first recipe in a session, require exact `just 1.58.0` and parse the
+applicable command file with `just --summary` or
+`just --justfile harness.just --summary`. Missing or wrong-version `just`, and an
+absent or unparseable applicable file, select the dispatcher fallback before
+recipe execution. Exit 1 is a failed gate and exit 2 is agent re-engagement;
+neither triggers a fallback rerun. Recipes preserve child stdout, stderr, and
+status. Mutation remains explicit through `validate-fix`, `heal-fix`, and
+`doctor-write`; no variadic recipe exists.
+
+```text
+human or coding agent -> root adapter or explicit harness.just -> harness.mjs -> leaf Node script
+CI / local hook / host hook adapter -> raw Node leaf script
+installer-owned validate / doctor -> raw Node leaf script
+missing or unparseable recipe infrastructure -> harness.mjs fallback -> leaf Node script
+missing dispatcher -> raw Node leaf recovery
+doc-only profile -> agent-interpreted document harness
+```
+
 | Layer | Artifact | Deterministic? | Fails open? |
 |-------|----------|----------------|-------------|
 | **L0 Doc harness** (always present) | AGENTS.md + instructions/skills/prompts/agents + knowledge-base | Agent-interpreted | n/a — this is the spec |
@@ -153,10 +179,10 @@ deterministic.
 | **L3 Session bootstrap** (optional) | `harness-scripts/session-start.mjs` | Yes (read-only) | Yes — missing sources degrade to a labeled note |
 | **L4 Re-engage + loop guards** (optional) | `harness-scripts/heal-harness.mjs` (structured repair directives, exit 2), plus `harness-scripts/guard.mjs` reading `harness/guards.yml` — declared loop guards (`heal-loop-cap`, `no-progress`) evaluated at gate-run boundaries, with cross-run counters in gitignored `.harness-local/guards/state.json` | Yes (no LLM) | Yes — an absent/unparseable manifest or unwritable state degrades to "no guard", i.e. pre-guard behavior |
 
-The L1/L3 scripts are also reachable through the command-verb dispatcher
-`harness-scripts/harness.mjs` (`node harness-scripts/harness.mjs validate` / `... session-start` /
-`... backpressure-stats`); the raw `node harness-scripts/<file>.mjs` calls stay the
-fail-open / `local == CI` baseline.
+The L1/L3 scripts are reached interactively through recipes and remain reachable
+through the command-verb dispatcher `harness-scripts/harness.mjs`. Raw
+`node harness-scripts/<file>.mjs` calls stay the CI, hook, installer-delegation,
+bootstrap, compatibility, and recovery identity.
 
 Principles:
 

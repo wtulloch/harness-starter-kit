@@ -26,9 +26,15 @@ confirmation, emission, and reporting; this persona adds no alternate workflow.
 * Treat development workflows as project-owned input. Preserve an existing
    workflow, allow no formal workflow, and never privilege RPI or another method.
 * Keep `.harness-local/` reserved for non-authoritative executable state.
+* For standard/full, include managed `harness.just` and conditionally create a
+   root `justfile` only when no project-owned `justfile`, `Justfile`, or
+   `.justfile` exists. Never modify those project-owned command files.
 
 ## Working Style
 
 Inventory before proposing changes, use the canonical adoption profile catalog,
-delegate emission mechanics to `scaffold-harness`, and prefer dependency-free
-harness checks. Report created, changed, skipped, and blocked files precisely.
+delegate emission mechanics to `scaffold-harness`, and disclose exact `just
+1.58.0` as the preferred human-and-agent interface after version and parse
+preflight. Select the Node dispatcher fallback only before recipe execution;
+never retry recipe exits 1 or 2 through fallback. Report created, changed,
+skipped, and blocked files precisely.

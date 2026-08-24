@@ -11,10 +11,16 @@ always hold.
 
 - Confirm the rule is **machine-checkable** and **must always hold**. If it needs
   judgment, it is R2 (a durable instruction), not R3.
-- Run `node harness-scripts/backpressure-stats.mjs`. At/over the promote threshold
-  it prints a **seeded stub** for the recurring signature — a `// ---- Check: … ----`
-  block with the `fail('<name>', '<detail>')` call already shaped. Review it, then
-  adapt it; do not paste it blind.
+- Preflight exact `just 1.58.0` and the applicable command file once per session,
+  then run `just backpressure-stats` (direct generated or brownfield form:
+  `just --justfile harness.just backpressure-stats`). If recipe infrastructure
+  fails preflight, use exactly
+  `node harness-scripts/harness.mjs backpressure-stats`; use
+  `node harness-scripts/backpressure-stats.mjs` only when the dispatcher is
+  absent. Do not retry a recipe exit through fallback. At/over the promote
+  threshold the command prints a **seeded stub** for the recurring signature — a
+  `// ---- Check: … ----` block with the `fail('<name>', '<detail>')` call already
+  shaped. Review it, then adapt it; do not paste it blind.
 - Consent-gate the edit. `validate-harness.mjs` and `heal-harness.mjs` are
   committed files, so ask before modifying them.
 
@@ -121,7 +127,8 @@ Two assertions are required:
 2. **Positive** — the clean scaffold still exits 0, so the new check does not
    fire on a healthy repo.
 
-Run `node --test` (built-in runner, no install).
+After recipe preflight in this source repository, run `just test`; the raw
+`node --test` command remains CI, bootstrap, compatibility, and recovery parity.
 
 ## 4. Close the loop
 

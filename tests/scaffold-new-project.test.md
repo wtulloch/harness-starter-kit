@@ -176,9 +176,14 @@ Create the same external `capture-hook.mjs` wrapper before assigning
 | P2 | `git` on PATH (for tracking + session banner) | `git --version` prints a version |
 | P3 | The pinned full-profile target contains the generator bootstrap | `.github/skills/build-harness/SKILL.md` and the scaffold templates exist |
 | P4 | A writable scratch location outside this repo | PowerShell: `C:\sandbox\harness-test-target`; Bash: `/c/sandbox/harness-test-target` (Git Bash) or `/mnt/c/sandbox/harness-test-target` (WSL) |
+| P5 | Exact `just` for recipe acceptance | `just --version` prints `just 1.58.0` |
 
 > If Node is absent, P1 fails — run the **doc-only variant** (skip Stages 4–5 and
 > assert the executable layer is *not* emitted in Stage 3).
+>
+> If exact `just 1.58.0` is absent or cannot parse `harness.just`, record the
+> recipe checks as unavailable and run every raw dispatcher fallback in Stage 3a.
+> A parser failure must happen before any recipe body executes.
 
 ---
 
@@ -325,6 +330,8 @@ Run this stage once with each profile: `doc-only`, `standard`, and default `full
 | `harness-scripts/backpressure-stats.mjs` | Emitted |
 | `harness-scripts/guard.mjs` | Emitted; `node harness-scripts/harness.mjs guard` exits 0 with no trips recorded |
 | `harness-scripts/harness.mjs` | Emitted; `node harness-scripts/harness.mjs validate` dispatches (exit 0), unknown verb exits 1, `--help` lists verbs |
+| `harness.just` | `standard` and `full`; generated-safe fixed recipes, included atomically with the executable layer |
+| `justfile` | `standard` and `full` on greenfield targets only; managed adapter imports `harness.just` |
 | `harness-scripts/doctor.mjs` + `harness/doctor.yml` | Emitted (by default, no opt-in flag); `node harness-scripts/harness.mjs doctor` hard-gates on required-tool presence — exit 0 with `OK: <tool>` lines when present, exit 1 with a `MISSING:` line when a required tool is absent |
 | `harness/guards.yml` | Emitted (by default, no opt-in flag); `node harness-scripts/harness.mjs guard` exits 0 with no trips recorded, and `heal-loop-cap` is declared at `enforce` so the AGENTS.md re-run cap is actually enforced |
 | `harness/incidents.jsonl` | Emitted (by default, no opt-in flag) as an **empty** file; `node harness-scripts/harness.mjs backpressure-stats` exits 0 reporting 0 signatures, and the review-session skill has a ledger to append to |
@@ -363,7 +370,51 @@ grep -Eq 'executable|emit' harness/state/demo-service/state.md
 > artifacts. `standard` has the complete executable group and manifests, with
 > workflow and hooks absent. `full` contains every `standard` artifact plus the
 > workflow, pre-commit hook, and agent-hooks config. The pre-commit hook remains
-> inactive in every case.
+> inactive in every case. `just.repo.just` is source-only and must never appear
+> in a generated profile.
+
+### Stage 3a — Generated command recipes and raw fallback
+
+Run recipe acceptance with exact `just 1.58.0`:
+
+```powershell
+just --version
+just --justfile harness.just --summary
+just --justfile harness.just validate
+just --justfile harness.just session-start
+just --justfile harness.just session-start-context
+just --justfile harness.just session-end
+```
+
+The summary must list only the generated-safe recipes. Healthy validation exits
+0 without command echo. Session recipes exit 0, preserve child output, and do
+not modify the target. Seed the Stage 4b broken-link fault, then require
+`validate` to exit 1 with visible `FAIL:` output and `heal` to exit 2 with visible
+`REPAIR_JSON:` output. Run the same failing `heal` four times: the first three
+emit repair directives and the fourth emits `GUARD: heal-loop-cap` plus
+`GUARD_JSON:` without another `REPAIR_JSON:` block.
+
+For parity, repeat each recipe through its raw dispatcher command:
+
+```powershell
+node harness-scripts/harness.mjs validate
+node harness-scripts/harness.mjs heal
+node harness-scripts/harness.mjs session-start
+node harness-scripts/harness.mjs session-end
+```
+
+Require matching semantic exits and visible child output. When `just` is absent
+or incompatible, these raw commands are the documented fallback; never rerun a
+leaf after a recipe body has already executed.
+
+The generic fallback form is `node harness-scripts/harness.mjs <verb>`.
+
+Host hooks remain independent of recipe infrastructure. Verify every configured
+host command in `.github/hooks/hooks.json` is a raw Node command and no command
+contains `just`. The shared manifest may remain inert with an empty `hooks`
+object.
+
+- **Result**: ☐ PASS ☐ FAIL
 
 ---
 
@@ -526,6 +577,8 @@ explicitly consent to instruction migration, and let the generator adopt.
 | Consented migrate-and-delete | After explicit consent, `.github/copilot-instructions.md` is gone (its content migrated into `AGENTS.md` first); a normal validate run reports no `FAIL: always-on` |
 | Check 17 gate | Stripping a required heading from the managed block yields `FAIL: managed-block` |
 | Baseline posture | `node harness-scripts/validate-harness.mjs --baseline` downgrades the secret-like hit to a non-gating `WARN: secret-scan` (exit 0); a normal run reports `FAIL: secret-scan` (exit 1) |
+| Command files preserved | A project-owned `justfile` or `.justfile` is byte-identical after adoption; `harness.just` is still installed |
+| Explicit command invocation | `just --justfile harness.just <recipe>` runs generated-safe commands without changing the project-owned command file |
 
 **Verify**: the automated slice
 [scaffold-new-project.test.mjs](scaffold-new-project.test.mjs) covers this stage

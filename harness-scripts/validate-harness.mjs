@@ -760,9 +760,11 @@ const CONTRACT_FILES = new Map([
 ]);
 // Infrastructure for building/publishing *this* repo, never emitted to a target.
 const REPO_LOCAL = new Set([
+  '.github/workflows/justfile.yml',
   '.github/workflows/self-test.yml',
   '.github/workflows/sync-starter-kit.yml',
   'harness/installation.yml',
+  'just.repo.just',
 ]);
 /** Files directly inside `dir` (no recursion — subtrees are per-repo content). */
 const topLevelFiles = (dir) => {
@@ -775,6 +777,7 @@ const topLevelFiles = (dir) => {
 const profileCatalogPath = join(ROOT, PROFILE_CATALOG);
 if (existsSync(profileCatalogPath)) {
   const shipped = [
+    ...['harness.just', 'justfile', 'just.repo.just'].filter((path) => existsSync(join(ROOT, path))),
     ...harnessScripts.map(rel),
     ...topLevelFiles('harness'),          // doctor.yml, guards.yml, incidents.jsonl
     ...topLevelFiles('.github/workflows'), // validate.yml (repo-local ones exempted)
@@ -794,7 +797,7 @@ if (existsSync(profileCatalogPath)) {
     const profiles = catalog.profiles && typeof catalog.profiles === 'object' ? catalog.profiles : {};
     const artifactIds = new Set(Object.keys(artifacts));
     const catalogTargets = new Set();
-    const operations = new Set(['append-lines', 'copy', 'reconcile-template', 'template']);
+    const operations = new Set(['append-lines', 'copy', 'create-command-adapter', 'reconcile-template', 'template']);
 
     if (catalog.schemaVersion !== 1) {
       fail('emit-contract', `${PROFILE_CATALOG}: schemaVersion must be 1`);
@@ -814,12 +817,31 @@ if (existsSync(profileCatalogPath)) {
       catalogTargets.add(artifact.target);
       if (!operations.has(artifact.operation)) {
         fail('emit-contract', `${PROFILE_CATALOG}: artifact ${id} has unknown operation ${artifact.operation}`);
+        continue;
       }
-      if (artifact.operation === 'append-lines' && (!Array.isArray(artifact.lines) || artifact.lines.length === 0)) {
-        fail('emit-contract', `${PROFILE_CATALOG}: append-lines artifact ${id} needs a non-empty lines array`);
+      if (artifact.operation === 'append-lines') {
+        if (artifact.source !== undefined || !Array.isArray(artifact.lines) || artifact.lines.length === 0
+          || artifact.lines.some((line) => typeof line !== 'string' || !line)) {
+          fail('emit-contract', `${PROFILE_CATALOG}: append-lines artifact ${id} has invalid operation metadata`);
+        }
+        continue;
+      }
+      if (artifact.operation === 'create-command-adapter'
+        && (!Array.isArray(artifact.candidates) || artifact.candidates.length === 0
+          || new Set(artifact.candidates.map((name) => String(name).toLowerCase())).size !== artifact.candidates.length
+          || artifact.candidates.some((name) => typeof name !== 'string' || !name
+            || name.includes('/') || name.includes('\\'))
+          || !artifact.candidates.some((name) => name.toLowerCase() === artifact.target.toLowerCase()))) {
+        fail('emit-contract', `${PROFILE_CATALOG}: create-command-adapter artifact ${id} has invalid candidates`);
       }
       if (artifact.operation !== 'append-lines' && (!artifact.source || typeof artifact.source !== 'string')) {
         fail('emit-contract', `${PROFILE_CATALOG}: artifact ${id} needs a source`);
+      }
+      if (artifact.lines !== undefined) {
+        fail('emit-contract', `${PROFILE_CATALOG}: artifact ${id} has invalid operation metadata`);
+      }
+      if (artifact.operation !== 'create-command-adapter' && artifact.candidates !== undefined) {
+        fail('emit-contract', `${PROFILE_CATALOG}: artifact ${id} has invalid operation metadata`);
       }
       if (artifact.source && !existsSync(join(ROOT, artifact.source))) {
         fail('emit-contract', `${PROFILE_CATALOG}: artifact ${id} source does not exist: ${artifact.source}`);

@@ -37,18 +37,42 @@ print. Verification must burn no attention when everything is fine.
 
 Anything that wants the agent to act on its output uses 2, not 1.
 
+## Interactive recipe facade
+
+Fixed recipes in `harness.just` are the preferred interactive interface for
+humans and coding agents. The root `justfile` is an installer-managed adapter
+only when the harness creates it; preserve every project-owned `justfile`,
+`Justfile`, and `.justfile` byte-for-byte and use
+`just --justfile harness.just <recipe>` directly in brownfield repositories.
+
+Before the first recipe in a session, require exact `just 1.58.0` with
+`just --version`, then parse the applicable file with `just --summary` or
+`just --justfile harness.just --summary`. Select dispatcher fallback only before
+recipe execution when `just` is absent or wrong-version, or the applicable file
+is absent or unparseable. Once a recipe starts, interpret exit 1 as a failed gate
+and exit 2 as agent re-engagement; never rerun either through fallback. Preserve
+child stdout and stderr, including `FAIL:`, `REPAIR_JSON:`, `GUARD:`, and
+`GUARD_JSON:` records.
+
+Recipes contain fixed commands. Keep mutation explicit through `validate-fix`,
+`heal-fix`, and `doctor-write`; do not add variadic forwarding. The dispatcher is
+the fallback and compatibility facade. Raw Node leaves remain the CI, local-hook,
+host-hook, installer-delegation, bootstrap, and recovery contract.
+
 ## `local == CI`
 
-CI runs the same raw `node harness-scripts/<file>.mjs` call a contributor runs, so
-a green local run predicts a green CI run. `harness.mjs` verbs are a convenience
-wrapper over those raw calls — never a divergent code path. The `node --test`
+CI runs the same raw `node harness-scripts/<file>.mjs` implementation reached by
+interactive recipes, so a green local run predicts a green CI run. `harness.mjs`
+verbs are a compatibility wrapper over those raw calls, never a divergent code
+path. The `node --test`
 suite is gated the same way, by a repo-local workflow kept out of the emit set so
 the emitted `validate.yml` stays validator-only (a target has no `tests/`).
 
 ## Read-only by default
 
-Scripts do not mutate the committed tree unless the caller passes an explicit
-opt-in flag (`--fix`). Any cross-run state lives under gitignored
+Scripts do not mutate the committed tree unless the caller selects an explicit
+mutation recipe (`validate-fix`, `heal-fix`, or `doctor-write`) or passes its
+corresponding raw opt-in flags. Any cross-run state lives under gitignored
 `.harness-local/` and is never authoritative. Development workflow artifacts do
 not live there.
 
