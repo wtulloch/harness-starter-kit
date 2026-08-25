@@ -21,7 +21,7 @@
 // (Exit 2 is used by the L4 agent-reengage wrapper harness-scripts/heal-harness.mjs, which
 //  wraps this validator and re-emits failures as structured repair directives.)
 
-import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,13 +70,24 @@ const fixes = [];
 /** Path relative to repo root, forward slashes. */
 const rel = (p) => relative(ROOT, p).split('\\').join('/');
 
-/** Recursively list files under a directory, skipping node_modules/.git. */
+/**
+ * VCS metadata, dependency trees, generated caches, and local runtime state.
+ * Generic output names such as `build` and `dist` remain visible because a
+ * repository may intentionally commit their contents.
+ */
+const SKIP_DIRS = new Set([
+  'node_modules', '.git', '.venv', 'venv', '.env',
+  '__pycache__', '.ruff_cache', '.pytest_cache', '.mypy_cache',
+  '.agent-memory', '.harness-local', '.tox',
+]);
+
+/** Recursively list files without following links outside or around the tree. */
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
-  for (const name of readdirSync(dir)) {
-    if (name === 'node_modules' || name === '.git') continue;
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) walk(full, out);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(entry.name) || entry.isSymbolicLink()) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
     else out.push(full);
   }
   return out;

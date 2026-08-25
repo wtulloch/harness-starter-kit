@@ -19,7 +19,7 @@
 // Node built-ins only — no npm install. Read-only w.r.t. this repo; all writes
 // happen inside an OS temp dir that is removed on exit.
 
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync, existsSync, readdirSync, statSync, renameSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync, existsSync, readdirSync, statSync, renameSync, symlinkSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -969,6 +969,26 @@ try {
       mkdirSync(dirname(secretFile), { recursive: true });
       writeFileSync(secretFile, `# Fixture\n\n${'-----BEGIN RSA PRIVATE'} ${'KEY-----'}\n`);
     });
+  const distSecret = join(target, 'dist', 'secret-fixture.txt');
+  expectFail('validator-secret-scan-committed-dist-negative', 'secret-scan', distSecret,
+    () => {
+      mkdirSync(dirname(distSecret), { recursive: true });
+      writeFileSync(distSecret, `${'AKIA'}${'ABCDEFGHIJKLMNOP'}\n`);
+    });
+
+  const externalDir = mkdtempSync(join(tmpdir(), 'harness-linked-source-'));
+  const linkedDir = join(target, 'linked-source');
+  let linkedRun;
+  try {
+    writeFileSync(join(externalDir, 'secret.txt'), `${'AKIA'}${'ABCDEFGHIJKLMNOP'}\n`);
+    symlinkSync(externalDir, linkedDir, process.platform === 'win32' ? 'junction' : 'dir');
+    linkedRun = runNode(target, 'harness-scripts/validate-harness.mjs');
+  } finally {
+    rmSync(linkedDir, { recursive: true, force: true });
+    rmSync(externalDir, { recursive: true, force: true });
+  }
+  check('validator-walk-skips-directory-links', linkedRun.code === 0,
+    `exit ${linkedRun.code} — ${linkedRun.stderr.trim()}`);
 
   // --- Check 13 — hooks-config negative cases (malformed JSON, missing
   // "version", missing "hooks", dangling harness-scripts/*.mjs reference). ------
