@@ -1,9 +1,28 @@
 ---
-description: "Root tracking-file conventions for PROGRESS.md, features.yml, and project-notes/. USE FOR: updating feature status or history[], writing current focus / next steps / blockers, pruning Done recently, deciding which tier a fact belongs in, logging a decision and its rationale. DO NOT USE FOR: harness/state/<slug>/state.md (see harness-conventions) or project-owned development workflow artifacts."
-applyTo: 'PROGRESS.md,features.yml,**/project-notes/**'
+description: "Tracking conventions for independent team records and legacy root ledgers. USE FOR: features, attempts, session context, migration, and history. DO NOT USE FOR: project-owned workflow artifacts."
+applyTo: 'PROGRESS.md,features.yml,**/harness/tracking/**,**/project-notes/**'
 ---
 
 # Root Tracking Files
+
+## Independent team tracking
+
+When `harness/tracking/config.json` declares `independent-records`, follow
+[the tracking guide](../../harness/tracking-guide.md). The independently named
+JSON records are authoritative. Append updates with causal predecessors; never
+rewrite history. Explicitly select a session, review advisory overlaps, and
+resolve incompatible claims by naming them. Feature completion identifies the
+criterion revisions covered; completing an attempt is separate.
+
+`PROGRESS.md` and `features.yml` are optional ignored generated views in new
+harnesses, not a second ledger. Preserve any original tracked legacy files.
+Without Node, read and author the same records and report deterministic checks
+and rendering as not run. Installing an update does not authorize migration.
+
+## Legacy root tracking
+
+The rules below apply only while independent tracking is not enabled. Existing
+harnesses keep this model until an explicit, previewed migration is approved.
 
 One home per concept — never reconcile the same fact across files.
 

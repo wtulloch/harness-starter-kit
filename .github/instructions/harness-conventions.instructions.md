@@ -1,5 +1,5 @@
 ---
-description: "Harness tracking conventions for the starter engineering harness: two-tier default (PROGRESS.md + features.yml), opt-in per-slug harness/state/state.md, the state.md update protocol when one exists, and non-destructive create-missing-only behavior."
+description: "Harness tracking conventions for independent team records and legacy root ledgers, optional phase-aware state, and non-destructive updates."
 applyTo: '**/harness/state/**'
 ---
 
@@ -8,10 +8,18 @@ applyTo: '**/harness/state/**'
 These rules auto-activate whenever a file under the committed initiative-state
 tree (`harness/state/`) is created or modified.
 
-## Two-tier default + routing rule
+When independent team tracking is enabled, session resume context and feature
+history live in the records described by
+[the tracking guide](../../harness/tracking-guide.md). A phase-aware state file
+is an optional project-owned workflow artifact, not a substitute shared ledger.
+Preserve any existing state file; do not infer historical authors or causality.
+The legacy rules below continue to apply before explicit tracking migration.
 
-The baseline tracking model is **two committed tiers** — one home per concept, so
-nothing has to be reconciled across files:
+## Legacy two-tier model + routing rule
+
+Until independent tracking is explicitly enabled, follow the legacy
+**two-committed-tier model** — one home per concept, so nothing has to be
+reconciled across files:
 
 - **`features.yml`** (durable ledger): per-feature `status` + `history[]`
   (date + change) + `artifacts[]` + `depends_on`. The source of truth for *what is
@@ -52,6 +60,8 @@ existing tracking file requires an explicit user opt-in.
 
 ## Resume before acting
 
-On resume, re-read `PROGRESS.md` + `features.yml` (and the relevant `state.md` if
-the initiative has one), summarize the recovered context, and confirm with the
-user before advancing phases.
+On resume with independent tracking, validate and read the selected session and
+team overview before reading any applicable project-owned state file. Without
+the independent marker, re-read `PROGRESS.md` and `features.yml`, then the
+relevant `state.md` when one exists. Summarize the recovered context and confirm
+with the user before advancing phases.

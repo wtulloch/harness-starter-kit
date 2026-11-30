@@ -47,35 +47,24 @@ shared workflow surface.
 6. **AGENTS.md as the always-on root.** Provides the project-wide baseline and
    points to (does not duplicate) the on-demand primitives.
 
-## The tracking model (two-tier default + opt-in state folder)
+## The tracking model
 
-The harness tracks work in **two committed tiers by default**, with an optional
-third tier for long-running initiatives. Each concept has exactly one home, so
-nothing has to be reconciled across files:
+New harnesses commit independently named, immutable JSON records under
+`harness/tracking/records/`. Features, attempts, sessions, criteria, and updates
+have UUID identities. Causal predecessors preserve known order; concurrent
+claims are never resolved by timestamps. The guide at `harness/tracking-guide.md`
+describes validation, duplicate review, explicit session selection, and no-Node
+authoring.
 
-- **`features.yml`** (root, durable ledger): per-feature `status` + `history[]` +
-  `artifacts[]` + `depends_on`. The source of truth for *what is done*.
-- **`PROGRESS.md`** (root, volatile pointer): current focus, next steps, blockers.
-  Read-first / write-last. Its "Done recently" list is a short **rolling window**
-  (lossy) — not the durable done-record.
+Existing harnesses keep their legacy `features.yml`, `PROGRESS.md`, and any
+phase-aware `harness/state/<slug>/state.md` until a previewed migration receives
+separate approval. Original files remain preserved. A state file may still serve
+as a project-owned workflow artifact, not a second team ledger.
 
-The optional **state-folder** third tier adds phase-aware recovery when (and only
-when) an initiative is multi-session and needs it:
-
-- One `{project-slug}/` directory per opted-in initiative under committed
-  `harness/state/`, holding one `state.md` (project / current / transition_log /
-  session_log / artifacts).
-- Path-scoped instructions bound to `**/harness/state/**` auto-activate whenever
-  any file in that tree is edited.
-- Decision gate: create `state.md` only if the initiative is multi-session **and**
-  needs phase-aware resume. Most initiatives run two-tier and never create one.
-
-Durable tracking (`PROGRESS.md`, `features.yml`, and any opted-in
-`harness/state/<slug>/state.md`) is committed and versioned — portable and
-human-reviewable. Specifications, research, plans, reviews, and other development
-workflow artifacts remain project-owned. Ignored `.harness-local/` contains only
-non-authoritative executable state. The host session store is an optional retrospective accelerator for
-recall/standups — not a place to declare intended next steps.
+Committed records are portable and reviewable. Development workflow artifacts
+remain project-owned. Ignored `.harness-local/` contains only non-authoritative
+state, including the selected session. The host session store is an optional
+retrospective accelerator, not the source of truth.
 
 ## Host agent memory (optional, non-portable)
 
@@ -87,8 +76,8 @@ same way as the session store: a **personal accelerator**, never a tier.
   repo across a clone, a different agent, or a teammate. It is invisible to
   reviewers and to CI.
 - **Committed docs win on conflict.** If memory and committed tracking disagree,
-  committed tracking (`features.yml`, `PROGRESS.md`, `state.md`, the knowledge
-  base) is the record of truth — memory is corrected or discarded, never the
+  committed tracking (independent records or the existing legacy ledger) and the
+  knowledge base are the record of truth — memory is corrected or discarded, never the
   tie-breaker.
 - **Nothing required lives only in memory.** Onboarding steps, build/test
   commands, and any fact a new contributor or a different agent would need must

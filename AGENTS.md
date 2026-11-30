@@ -29,6 +29,8 @@ Key directories:
 - `.github/skills/scaffold-harness/assets/templates/` — source templates the
   scaffold skill emits into target repos.
 - `harness/state/`        — committed per-initiative `state.md` (durable tracking).
+- `harness/tracking/`     — independent team records after explicit migration.
+- `harness/tracking-guide.md` — team-tracking commands and no-Node record format.
 - `.harness-local/`       — ignored, non-authoritative executable runtime state.
 
 ## Setup commands
@@ -108,28 +110,34 @@ raw validator and test behavior, not to identical interactive command spelling.
 
 Before doing any work, establish context in this exact order:
 
+If `harness/tracking/config.json` exists, use the independent-record protocol in
+[tracking-guide.md](harness/tracking-guide.md): validate, explicitly select or
+create a session, read its resume context and team overview, and review overlap
+candidates. Never use a stale generated view as authoritative. Without Node,
+read the same records and report validation and rendering as not run.
+
+Otherwise, this repository still uses the legacy protocol:
+
 1. Read `PROGRESS.md` — current focus, next steps, blockers.
 2. Read `features.yml` (repo root) — feature inventory and statuses.
 3. If an active initiative has opted into a state file, read it:
-   `harness/state/<project-slug>/state.md` (most initiatives run two-tier with no
-   state.md — skip this step when none exists).
+   `harness/state/<project-slug>/state.md` (most legacy initiatives run two-tier
+   with no state.md — skip this step when none exists).
 4. Read any project-owned workflow artifact named by `PROGRESS.md` or the active
   initiative state.
-5. (Optional) Query the session store for recent context (recent sessions, files
-   touched, latest checkpoint).
-6. (Optional) If the current agent/tool exposes repo-scoped host memory, check it
-   for previously-verified facts. Committed tracking always wins on conflict —
-   host memory is uncommitted, non-portable, and never the record of truth.
+5. Optionally consult the session store or host memory; committed tracking wins
+   on conflict because host state is non-portable and non-authoritative.
 
-After recipe preflight, optionally run `just session-start` for a deterministic read-only
-banner of the volatile state (branch, PROGRESS focus/next/blockers, features
-rollup, active state phase, and incident health). Use the dispatcher or raw
-recovery command listed above only when selected during preflight. It is an aid —
-you still interpret the state and choose the next action.
+After recipe preflight, `just session-start` provides a read-only state banner.
+Use the preselected dispatcher or raw recovery only if preflight requires it.
 
 Announce the recovered state (current focus + next step) before proceeding.
 
 ## Session end protocol (BEFORE STOPPING)
+
+When independent records are enabled, append the selected session's focus, next
+steps, blockers, and relevant work updates; review overlap candidates. Do not
+rewrite history or overwrite preserved legacy files. Otherwise:
 
 1. Update `PROGRESS.md`: move completed items to Done, refresh Next steps.
 2. Update `features.yml` (repo root) statuses + history entries.
@@ -186,4 +194,5 @@ opts in to overwrite. Schemas and per-file rules live in
 - Scaffolder persona: [.github/agents/harness-builder.agent.md](.github/agents/harness-builder.agent.md).
 - Executable-layer contracts: [.github/instructions/executable-layer.instructions.md](.github/instructions/executable-layer.instructions.md).
 - Root tracking-file rules: [.github/instructions/tracking-files.instructions.md](.github/instructions/tracking-files.instructions.md).
+- Team tracking and migration: [harness/tracking-guide.md](harness/tracking-guide.md).
 - Path-scoped rules: [.github/instructions/](.github/instructions/).

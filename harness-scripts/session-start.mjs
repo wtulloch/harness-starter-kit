@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { PROMOTE_THRESHOLD, groupIncidents } from './signature.mjs';
 import { emitMode, render } from './banner.mjs';
+import { inspectTracking, selectedSession } from './tracking-store.mjs';
 
 /**
  * Locate the repo root by walking upward from `startDir` looking for a `.git`
@@ -56,6 +57,31 @@ if (branch === null) {
   line(`Git:      ${branch} — ${changed} changed/untracked file(s)`);
 }
 
+const tracking = inspectTracking(ROOT);
+if (tracking.enabled || tracking.errors.length) {
+  if (tracking.errors.length) {
+    line('Tracking: INVALID — do not use a generated or legacy summary as current state.');
+    for (const error of tracking.errors) line(`  FAIL: tracking — ${error}`);
+  } else {
+    const { session, error } = selectedSession(ROOT, tracking);
+    if (error) {
+      line(`Session:  ${error}`);
+    } else {
+      line(`Session:  ${session.label} (${session.id})`);
+      line(`  Focus:    ${session.focus || '(none)'}`);
+      line(`  Next:     ${session.next || '(none)'}`);
+      line(`  Blockers: ${session.blockers || '(none)'}`);
+    }
+    const counts = {};
+    for (const entity of tracking.entities.values()) {
+      if (entity.type === 'feature') counts[entity.status] = (counts[entity.status] || 0) + 1;
+    }
+    const rollup = Object.entries(counts).map(([status, count]) => `${status}=${count}`).join(' ');
+    line(`Features: ${rollup || '(none)'}`);
+    line(`Overlap:  ${tracking.candidates.length} advisory candidate(s); review before starting work.`);
+    for (const warning of tracking.warnings) line(`  WARN: tracking — ${warning}`);
+  }
+} else {
 // --- PROGRESS.md focus / next / blockers excerpts. ---
 const progress = read(join(ROOT, 'PROGRESS.md'));
 if (!progress) {
@@ -111,6 +137,7 @@ if (existsSync(stateRoot)) {
   }
 } else {
   line('State:    (no harness/state directory)');
+}
 }
 
 // --- Backpressure health from harness/incidents.jsonl (read-only, fail-open). ---

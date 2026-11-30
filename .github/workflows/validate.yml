@@ -13,8 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Validate harness
-        run: node harness-scripts/validate-harness.mjs
+        env:
+          TRACKING_BASELINE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$TRACKING_BASELINE" ] && [ "$TRACKING_BASELINE" != "0000000000000000000000000000000000000000" ]; then
+            node harness-scripts/validate-harness.mjs --tracking-baseline "$TRACKING_BASELINE"
+          else
+            node harness-scripts/validate-harness.mjs
+          fi

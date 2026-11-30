@@ -24,6 +24,7 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspectTracking } from './tracking-store.mjs';
 
 /**
  * Locate the repo root by walking upward from `startDir` looking for a `.git`
@@ -237,9 +238,20 @@ for (const file of customizationFiles.filter((p) => /\.instructions\.md$/.test(p
 // Check 4 — features.yml parses and conforms to the minimal schema.
 // ---------------------------------------------------------------------------
 const featuresPath = join(ROOT, 'features.yml');
-if (!existsSync(featuresPath)) {
+const historyBaselineIndex = process.argv.indexOf('--tracking-baseline');
+const historyBaseline = historyBaselineIndex === -1 ? null : process.argv[historyBaselineIndex + 1];
+if (historyBaselineIndex !== -1 && (!historyBaseline || historyBaseline.startsWith('--'))) {
+  fail('tracking', '--tracking-baseline requires an explicit trusted Git reference');
+}
+const tracking = inspectTracking(ROOT, { baselineRef: historyBaseline });
+for (const error of tracking.errors) fail('tracking', error);
+const trackingWarnings = tracking.warnings.map((warning) => `WARN: tracking — ${warning}`);
+if (tracking.candidates.length) {
+  trackingWarnings.push(`WARN: tracking-overlap — ${tracking.candidates.length} candidate(s); run tracking overlaps for evidence`);
+}
+if (!tracking.enabled && tracking.errors.length === 0 && !existsSync(featuresPath)) {
   fail('features-schema', 'features.yml is missing');
-} else {
+} else if (!tracking.enabled && tracking.errors.length === 0) {
   const lines = readFileSync(featuresPath, 'utf8').split(/\r?\n/);
   for (const key of ['schema_version', 'status_legend', 'features']) {
     if (!lines.some((l) => new RegExp(`^${key}:`).test(l))) {
@@ -355,7 +367,7 @@ function checkArtifact(owner, rawPath) {
   }
 }
 
-if (existsSync(featuresPath)) {
+if (!tracking.enabled && existsSync(featuresPath)) {
   const lines = readFileSync(featuresPath, 'utf8').split(/\r?\n/);
   let inArtifacts = false;
   for (const line of lines) {
@@ -927,6 +939,7 @@ if (FIX && fixes.length > 0) {
 }
 
 // Brownfield-baseline advisories are recorded (printed) but never gate.
+for (const line of trackingWarnings) console.error(line);
 if (BASELINE && warnings.length > 0) {
   for (const line of warnings) console.error(line);
   console.error(`\n${warnings.length} brownfield-baseline advisory warning(s) — not gating (exit 0 unless a non-advisory check failed).`);

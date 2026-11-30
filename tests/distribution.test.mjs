@@ -204,8 +204,11 @@ function stageMirror(target) {
   }
   cpSync(resolve(REPO_ROOT, 'README.md'), resolve(target, 'HARNESS_README.md'));
   const templateRoot = resolve(REPO_ROOT, '.github/skills/scaffold-harness/assets/templates');
-  seedTemplate(resolve(templateRoot, 'PROGRESS.md.template'), resolve(target, 'PROGRESS.md'));
-  seedTemplate(resolve(templateRoot, 'features.yml.template'), resolve(target, 'features.yml'));
+  seedTemplate(resolve(REPO_ROOT, 'harness/tracking-guide.md'), resolve(target, 'harness/tracking-guide.md'));
+  if ((!existsSync(resolve(target, 'PROGRESS.md')) && !existsSync(resolve(target, 'features.yml')))
+    || existsSync(resolve(target, 'harness/tracking/config.json'))) {
+    seedTemplate(resolve(templateRoot, 'tracking-config.json.template'), resolve(target, 'harness/tracking/config.json'));
+  }
   for (const file of ['doctor.yml', 'guards.yml', 'incidents.jsonl']) {
     seedTemplate(resolve(templateRoot, `${file}.template`), resolve(target, `harness/${file}`));
   }

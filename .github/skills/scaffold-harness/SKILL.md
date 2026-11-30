@@ -31,15 +31,15 @@ workflow summarization.
   Create the root `justfile` adapter only when no project-owned `justfile`,
   `Justfile`, or `.justfile` exists; otherwise preserve all recognized files and
   report `just --justfile harness.just <recipe>`.
-- **Per-phase state persistence.** Keep the committed tracking tiers current
-  (`PROGRESS.md` + `features.yml`, plus `state.md` when the initiative opted into
-  the third tier) so any interruption is resumable.
+- **Per-phase state persistence.** Append independent session and work records
+  for new harnesses; preserve legacy tracking until migration is approved.
 
 ## Procedure
 
 ### 1. Inventory
 
-Scan the target repo for: `AGENTS.md`, `PROGRESS.md`, `features.yml`,
+Scan the target repo for: `AGENTS.md`, `harness/tracking/config.json`,
+`PROGRESS.md`, `features.yml`,
 `.github/instructions/`, `.github/prompts/`, `.github/skills/`, `.github/agents/`,
 `knowledge-base/`, `harness/state/`, `harness/incidents.jsonl`, and
 `harness/doctor.yml`, `harness.just`, and recognized root command files
@@ -65,9 +65,11 @@ For each missing target, emit from the corresponding template and substitute
 `{{placeholders}}` with the gathered project values:
 
 - AGENTS.md ← assets/templates/AGENTS.md.template
-- PROGRESS.md ← assets/templates/PROGRESS.md.template
-- features.yml ← assets/templates/features.yml.template
-- harness/state/<project-slug>/state.md ← assets/templates/state.md.template (opt-in third tier; emit **only** when the user opts into phase-aware state, otherwise skip — the two-tier default is PROGRESS.md + features.yml)
+- harness/tracking/config.json ← assets/templates/tracking-config.json.template
+  for a new harness only
+- harness/tracking-guide.md ← harness/tracking-guide.md
+- harness/state/<project-slug>/state.md ← assets/templates/state.md.template
+  only when the user opts into project-owned phase-aware state
 - harness/incidents.jsonl ← assets/templates/incidents.jsonl.template (strip the `{{! ... }}` header; emit an empty log)
 - Optional checkpoints ← assets/templates/checkpoint.md.template
 
@@ -151,6 +153,11 @@ exists; otherwise it emits the catalog advisory without writing or claiming a
 root file. Never maintain a second path list in this skill. The catalog's
 executable group, including `harness.just`, is atomic; emit all of it or none.
 
+For a target with existing `features.yml` or `PROGRESS.md` and no independent
+tracking marker, skip `tracking-config` and the two root-view ignore lines.
+Preserve those files as the legacy authority and report that migration requires
+separate preview and approval. Do not silently convert an existing harness.
+
 For standard and full, disclose exact `just 1.58.0` as the preferred interactive
 dependency for humans and coding agents. Before the first recipe, run
 `just --version` and parse the applicable command file with `just --summary` or
@@ -180,11 +187,15 @@ tracking so the target never silently inherits or misses automation.
 
 ### 3. Wire the tracking foundation
 
-Seed the two-tier default: root `PROGRESS.md` + `features.yml`. Create the
-committed `harness/state/<project-slug>/` slug directory and seed `state.md`
-**only when the user opts into** the phase-aware third tier (multi-session
-initiatives that need resume). Ensure AGENTS.md session protocols reference
-`PROGRESS.md`, `features.yml`, and the state file conditionally.
+For a new harness, seed `harness/tracking/config.json` and
+`harness/tracking-guide.md`. Create no shared mutable feature ledger or progress
+file. Sessions and features are created explicitly as independent records.
+When Node is unavailable, the guide describes the same JSON format and requires
+reporting deterministic checks as not run. Preserve existing legacy tracking
+until migration receives separate approval.
+
+Create `harness/state/<project-slug>/state.md` only when the user opts into
+project-owned phase-aware workflow state. It is not a shared team ledger.
 
 Wire `.gitignore` and `.gitattributes` with **create-then-append-if-line-missing**
 (not create-whole-file-if-missing): when the target file is absent, create it with
@@ -199,6 +210,9 @@ lines:
   scratch, and local secrets stay out of version control; `!.env.example`
   re-includes the committed example). Ignoring `.copilot-tracking/` does not
   prescribe its contents or a development lifecycle.
+- For new independent tracking, also ignore `/PROGRESS.md` and `/features.yml`;
+  these paths are optional generated views. Do not add these two lines while
+  preserving an unmigrated legacy harness.
 - `.gitattributes` → `* text=auto eol=lf` so emitted files normalize to LF and
   `local == CI` regardless of the contributor's platform.
 

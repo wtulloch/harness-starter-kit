@@ -16,7 +16,9 @@ Key directories:
 - .github/skills/       — on-demand workflows
 - .github/agents/       — custom personas
 - knowledge-base/       — curated reference docs (link here, don't inline)
-- harness/state/        — committed per-initiative state.md (opt-in phase-aware tier; two-tier default is PROGRESS.md + features.yml)
+- harness/tracking/     — committed independent team-tracking records
+- harness/tracking-guide.md — team-tracking commands, migration, and no-Node format
+- harness/state/        — optional project-owned phase-aware state
 - .harness-local/       — private executable runtime state; gitignored and non-authoritative
 
 ## Setup commands
@@ -82,20 +84,26 @@ installer-delegation, bootstrap, compatibility, and recovery contract.
 
 ## Session start protocol (READ FIRST)
 
-1. Read `PROGRESS.md` — current focus, next steps, blockers.
-2. Read `features.yml` (repo root) — feature inventory and statuses.
-3. If an active initiative opted into the phase-aware third tier, read its state
-   file: `harness/state/<project-slug>/state.md` (skip when none exists — most
-   initiatives run two-tier).
+When `harness/tracking/config.json` exists, follow
+[harness/tracking-guide.md](harness/tracking-guide.md): validate records,
+explicitly create or select a session, read its context and the team overview,
+and review overlap candidates. Never select by timestamp or contributor. Without
+Node, read and author the same records and report deterministic checks and
+rendering as not run.
+
+Without that marker, retain existing legacy tracking: read `PROGRESS.md`, then
+`features.yml`, then the active phase-aware state file when present. Do not
+enable independent records over legacy files without separate migration consent.
 
 Announce the recovered state (current focus + next step) before proceeding.
 
 ## Session end protocol (BEFORE STOPPING)
 
-1. Update `PROGRESS.md`: move completed items to Done, refresh Next steps.
-2. Update `features.yml` (repo root) statuses + history entries.
-3. If the active initiative opted into a `state.md` and a milestone was reached,
-   append to it. Skip for two-tier initiatives.
+1. With independent records, append the selected session context and work updates;
+   review overlap candidates without rewriting history.
+2. With legacy tracking, update `PROGRESS.md`, `features.yml`, and any active
+   phase-aware state as previously agreed. Preserve original files during migration.
+3. Keep project-owned workflow artifacts in their documented locations.
 4. If the session hit repeated errors, retries, or thrash, capture the struggle to
    `harness/incidents.jsonl` (the review-session skill, when present) and escalate
    it to a deterministic fix.

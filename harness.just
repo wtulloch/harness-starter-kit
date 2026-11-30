@@ -32,6 +32,11 @@ heal:
 heal-fix:
   @node harness-scripts/harness.mjs heal --fix
 
+# Show the read-only independent tracking history
+[group('harness')]
+history:
+  @node harness-scripts/harness.mjs tracking history --all --format markdown
+
 # Check tools declared in harness/doctor.yml
 [group('harness')]
 doctor:

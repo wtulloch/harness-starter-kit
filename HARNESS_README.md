@@ -30,8 +30,8 @@ session. It is **not** a hardware harness or a software *test* harness; here the
 |------|---------|
 | `AGENTS.md` | Single always-on agent brief (agent-facing contract) |
 | `ADOPTING.md` | Adoption quickstart for consuming this generator |
-| `PROGRESS.md` | Read-first / write-last resume file |
-| `features.yml` | Committed feature inventory + statuses |
+| `PROGRESS.md` | This repository's legacy resume file, retained until explicit migration |
+| `features.yml` | This repository's legacy feature inventory, retained until explicit migration |
 | `LICENSE` | MIT license |
 | `.github/instructions/` | Path-scoped + on-demand rules |
 | `.github/prompts/` | Thin VS Code-specific prompt adapters, when needed |
@@ -46,16 +46,20 @@ session. It is **not** a hardware harness or a software *test* harness; here the
 | `justfile` | Source root adapter; installer-managed only when created in a greenfield target |
 | `just.repo.just` | Source-only lint, test, and package recipes; never emitted to generated targets |
 | `harness-scripts/` | Optional executable layer (Node built-ins, fail-open): `validate`, `heal`, `doctor`, `guard`, session banners, `harness.mjs` verb dispatcher |
-| `harness/` | Committed harness data: `doctor.yml` / `guards.yml` manifests, `incidents.jsonl`, and per-initiative `state/<slug>/state.md` (opt-in phase-aware tier; two-tier default is `PROGRESS.md` + `features.yml`) |
+| `harness/` | Committed manifests, incident history, team-tracking guide, and optional project-owned state |
 | `tests/` | Automated `node:test` suites plus their acceptance-procedure docs |
 | `project-notes/` | Durable decision log, work summaries, and assessments |
 | `.harness-local/` | Ignored, non-authoritative executable runtime state |
 
 ## How to use it
 
+- **Track team work**: new harnesses use independent committed records, explicit
+  session selection, and advisory overlap review. See
+  [the tracking guide](harness/tracking-guide.md). Existing ledgers remain in
+  use until a separate, previewed migration is approved.
 - **Install the fixed harness core**: use Node.js `>=22` and Git on `PATH`, then
   plan first with the canonical semantic-version package spec:
-  `npx --yes github:wtulloch/harness-starter-kit#v0.8.1 plan --target .`.
+  `npx --yes github:wtulloch/harness-starter-kit#v0.9.0 plan --target .`.
   The immutable release tag is published from `package.json`; acceptance also
   records its resolved target SHA for byte-exact provenance. After reviewing the
   plan, initialize with the same package spec and append the installer's `--yes`.
@@ -112,9 +116,12 @@ just --justfile harness.just validate
 
 The general direct form is `just --justfile harness.just <recipe>`.
 
-The menu includes read-only `validate`, `heal`, `doctor`, `guard`, session, and
-backpressure recipes. Mutation is explicit through `validate-fix`, `heal-fix`,
-and `doctor-write`; no variadic recipe forwards arbitrary arguments.
+The menu includes read-only `validate`, `heal`, `doctor`, `guard`, `history`,
+session, and backpressure recipes. `just history` prints independent-tracking
+changes as Markdown; see the [tracking guide](harness/tracking-guide.md) for
+feature filters and ordering details. Mutation is explicit through
+`validate-fix`, `heal-fix`, and `doctor-write`; no variadic recipe forwards
+arbitrary arguments.
 
 Choose fallback only during preflight when `just` is absent or wrong-version, or
 the applicable command file is absent or unparseable. Use

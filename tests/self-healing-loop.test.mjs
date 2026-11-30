@@ -95,7 +95,7 @@ function loopFixture() {
 
   mkdirSync(join(target, 'harness'), { recursive: true });
   mkdirSync(join(target, 'harness-scripts'), { recursive: true });
-  for (const name of ['signature.mjs', 'validate-harness.mjs', 'heal-harness.mjs', 'backpressure-stats.mjs', 'harness.mjs', 'guard.mjs']) {
+  for (const name of ['signature.mjs', 'tracking-store.mjs', 'validate-harness.mjs', 'heal-harness.mjs', 'backpressure-stats.mjs', 'harness.mjs', 'guard.mjs']) {
     copyFileSync(join(SCRIPTS, name), join(target, 'harness-scripts', name));
   }
 

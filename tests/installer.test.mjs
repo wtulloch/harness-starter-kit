@@ -344,7 +344,7 @@ test('init applies standard profile, validates it, and records clean ownership',
     const installation = JSON.parse(readFileSync(join(target, 'harness', 'installation.yml'), 'utf8'));
     assert.equal(installation.installer.name, 'starter-harness');
     assert.equal(installation.profile, 'standard');
-    assert.equal(installation.artifacts.length, 20);
+    assert.equal(installation.artifacts.length, 23);
     assert.equal(inspectInstallation({ target }).clean, true);
   } finally { cleanup(); }
 });

@@ -27,8 +27,9 @@ rather than maintaining another artifact list.
 
 ## Gate 1: Detect
 
-1. Read `PROGRESS.md`, `features.yml`, and the initiative state file when one
-   exists under `harness/state/<project-slug>/state.md`.
+1. If independent tracking is enabled, validate and read the selected session
+   and team records. Otherwise read `PROGRESS.md`, `features.yml`, and the
+   initiative state file when one exists under `harness/state/<project-slug>/state.md`.
 2. If resumable state exists, summarize completed work and ask whether to resume
    or restart.
 3. Inventory existing harness files and report which are present or missing.
@@ -91,8 +92,10 @@ After confirmation, follow the emit and reconciliation procedure in the
 2. Create missing files by default. Replace existing harness-owned content only
    when overwrite was explicitly approved.
 3. Preserve project-owned content and shared-file lines.
-4. Seed `PROGRESS.md` and `features.yml`; create phase-aware state only when the
-   user selected the third tier.
+4. For a new harness, seed independent tracking and its guide. For a legacy
+   harness, preserve existing tracking and skip the mode marker until a separate,
+   previewed migration is approved. Create project-owned phase-aware state only
+   when the user explicitly selects it.
 5. For `existing`, preserve project-owned workflow rules. For `none`, create no
    workflow section, directory, instruction, or skill. For `custom`, place only
    concise repository-wide rules in the project-owned part of `AGENTS.md`; put

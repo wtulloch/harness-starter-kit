@@ -200,6 +200,8 @@ export function createPlan(options, catalogState = loadCatalog()) {
   const values = projectValues(target, options);
   const installedById = new Map((installation?.artifacts ?? []).map((item) => [item.id, item]));
   const activeIds = new Set(artifacts.map((artifact) => artifact.id));
+  const legacyTracking = !existsSync(safeTarget(target, 'harness/tracking/config.json'))
+    && ['features.yml', 'PROGRESS.md'].some((path) => existsSync(safeTarget(target, path)));
 
   for (const installedRecord of installation?.artifacts ?? []) {
     const retired = catalog.retiredArtifacts?.[installedRecord.id];
@@ -244,6 +246,13 @@ export function createPlan(options, catalogState = loadCatalog()) {
 
   for (const artifact of artifacts) {
     const installedRecord = installedById.get(artifact.id);
+    if (artifact.id === 'tracking-config' && legacyTracking) {
+      advisories.push({
+        code: 'legacy-tracking-preserved',
+        message: 'Existing legacy tracking remains authoritative; preview and separately approve migration before enabling independent records.',
+      });
+      continue;
+    }
     if (artifact.operation === 'create-command-adapter') {
       operations.push(...planCommandAdapter({ artifact, target, installedRecord, conflicts, advisories }));
       continue;
@@ -265,9 +274,12 @@ export function createPlan(options, catalogState = loadCatalog()) {
     const current = readOptional(path);
     if (artifact.operation === 'append-lines') {
       const existingLines = new Set((current ?? '').split(/\r?\n/));
-      const missing = artifact.lines.filter((line) => !existingLines.has(line));
+      const applicableLines = legacyTracking && artifact.id === 'gitignore-lines'
+        ? artifact.lines.filter((line) => !['/PROGRESS.md', '/features.yml'].includes(line))
+        : artifact.lines;
+      const missing = applicableLines.filter((line) => !existingLines.has(line));
       const content = missing.length === 0 ? current ?? '' : (current ?? '').replace(/\s*$/, '\n') + missing.join('\n') + '\n';
-      operations.push({ id: artifact.id, type: missing.length === 0 ? 'noop' : 'write', path: artifact.target, content, ownership: 'append-lines', lines: artifact.lines, installedHash: sha256(content), expectedHash: current === null ? null : sha256(current) });
+      operations.push({ id: artifact.id, type: missing.length === 0 ? 'noop' : 'write', path: artifact.target, content, ownership: 'append-lines', lines: applicableLines, installedHash: sha256(content), expectedHash: current === null ? null : sha256(current) });
       continue;
     }
 

@@ -24,6 +24,7 @@ const VERBS = {
   heal: 'heal-harness.mjs',
   'session-start': 'session-start.mjs',
   'session-end': 'session-end.mjs',
+  tracking: 'tracking.mjs',
   'backpressure-stats': 'backpressure-stats.mjs',
   doctor: 'doctor.mjs',
   guard: 'guard.mjs',

@@ -1,6 +1,6 @@
 {
   "name": "starter-harness",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "private": true,
   "description": "Dependency-free installer for the starter AI-agent engineering harness",
   "type": "module",
@@ -20,6 +20,7 @@
     ".github/workflows/validate.yml",
     ".githooks/pre-commit",
     "harness-scripts/",
+    "harness/tracking-guide.md",
     "harness.just",
     "justfile"
   ],

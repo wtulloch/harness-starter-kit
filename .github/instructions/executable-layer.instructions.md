@@ -72,7 +72,10 @@ the emitted `validate.yml` stays validator-only (a target has no `tests/`).
 
 Scripts do not mutate the committed tree unless the caller selects an explicit
 mutation recipe (`validate-fix`, `heal-fix`, or `doctor-write`) or passes its
-corresponding raw opt-in flags. Any cross-run state lives under gitignored
+corresponding raw opt-in flags. The `tracking.mjs` creation, change, selection,
+render, and approved migration subcommands are explicit mutations; its overview,
+overlap, preview, and validation commands are read-only. Independent tracking
+history is committed and append-only. Any cross-run selection state lives under gitignored
 `.harness-local/` and is never authoritative. Development workflow artifacts do
 not live there.
 

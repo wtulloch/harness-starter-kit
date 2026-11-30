@@ -41,8 +41,8 @@ to be copied manually. The repository is not published to the npm registry.
 Always plan first. For repeatable adoption, use the published version tag:
 
 ```bash
-npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" plan --target .
-npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" init --target . --yes
+npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" plan --target .
+npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" init --target . --yes
 ```
 
 The first `--yes`, before the GitHub package spec, belongs to npx and accepts its
@@ -65,10 +65,10 @@ source and installed hashes in `harness/installation.yml`. Use the same immutabl
 package spec for later inspection and maintenance:
 
 ```bash
-npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" status --target .
-npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" update --target . --yes
-npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" validate --target .
-npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" doctor --target .
+npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" status --target .
+npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" update --target . --yes
+npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" validate --target .
+npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" doctor --target .
 ```
 
 Updates replace unchanged harness-managed scripts, refresh only the sentinel-owned
@@ -85,8 +85,8 @@ Use the dedicated interface in both the plan and mutation when you explicitly
 approve that migration:
 
 ```bash
-npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" plan --target . --migrate-instructions
-npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" init --target . --migrate-instructions --yes
+npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" plan --target . --migrate-instructions
+npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" init --target . --migrate-instructions --yes
 ```
 
 The installer owns only catalog-defined artifacts. The generator remains
@@ -100,7 +100,7 @@ state. Starter architecture, conventions, and glossary references remain under
 If npx cannot infer the executable, select the package and binary explicitly:
 
 ```bash
-npm exec --yes --package="github:wtulloch/harness-starter-kit#v0.8.1" -- starter-harness plan --target .
+npm exec --yes --package="github:wtulloch/harness-starter-kit#v0.9.0" -- starter-harness plan --target .
 ```
 
 If npm's temporary Git clone fails, verify direct Git access and run the installer
@@ -109,7 +109,7 @@ from an inspected checkout. Keep the checkout pinned to the same release tag:
 ```bash
 git clone https://github.com/wtulloch/harness-starter-kit.git
 cd harness-starter-kit
-git checkout v0.8.1
+git checkout v0.9.0
 node installer/cli.mjs plan --target /path/to/target
 ```
 
@@ -123,8 +123,8 @@ trailing `--yes` only when you are ready to write.
 1. Plan and initialize the `full` profile with the same pinned package version:
 
    ```bash
-   npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" plan --target . --profile full
-   npx --yes "github:wtulloch/harness-starter-kit#v0.8.1" init --target . --profile full --yes
+   npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" plan --target . --profile full
+   npx --yes "github:wtulloch/harness-starter-kit#v0.9.0" init --target . --profile full --yes
    ```
 
 2. Open or reload the target in a supported host so Agent Skill discovery sees
@@ -223,9 +223,9 @@ package. Manual template copying remains available for constrained environments:
 | Emit to | From template | Notes |
 |---------|---------------|-------|
 | `AGENTS.md` | `.github/skills/scaffold-harness/assets/templates/AGENTS.md.template` | Fill `{{...}}` placeholders |
-| `PROGRESS.md` | `.github/skills/scaffold-harness/assets/templates/PROGRESS.md.template` | Read-first / write-last resume file |
-| `features.yml` | `.github/skills/scaffold-harness/assets/templates/features.yml.template` | Feature inventory + statuses |
-| `harness/state/<slug>/state.md` | `.github/skills/scaffold-harness/assets/templates/state.md.template` | **Opt-in** third tier — emit only for multi-session initiatives needing phase-aware resume; the two-tier default is `PROGRESS.md` + `features.yml` |
+| `harness/tracking/config.json` | `.github/skills/scaffold-harness/assets/templates/tracking-config.json.template` | New independent tracking mode; do not seed over legacy ledgers |
+| `harness/tracking-guide.md` | `harness/tracking-guide.md` | Record format, session selection, overlap review, and explicit migration |
+| `harness/state/<slug>/state.md` | `.github/skills/scaffold-harness/assets/templates/state.md.template` | Optional project-owned phase-aware workflow state |
 | `harness/incidents.jsonl` | `.github/skills/scaffold-harness/assets/templates/incidents.jsonl.template` | Empty seed; strip the `{{! ... }}` header |
 | `harness/doctor.yml` | `.github/skills/scaffold-harness/assets/templates/doctor.yml.template` | Populated during the interview (git always seeded); default-emitted like the incidents log, not gated behind an opt-in |
 | `harness/guards.yml` | `.github/skills/scaffold-harness/assets/templates/guards.yml.template` | Default-emitted; declares the loop guards `guard.mjs` evaluates — without it the "re-run heal at most 3 times" rule in `AGENTS.md` has nothing enforcing it |
@@ -298,8 +298,12 @@ and `GUARD_JSON:` records survive.
 | `just validate` | `node harness-scripts/harness.mjs validate` | `node harness-scripts/validate-harness.mjs` |
 | `just heal` | `node harness-scripts/harness.mjs heal` | `node harness-scripts/heal-harness.mjs` |
 | `just doctor` | `node harness-scripts/harness.mjs doctor` | `node harness-scripts/doctor.mjs` |
+| `just history` | `node harness-scripts/harness.mjs tracking history --all --format markdown` | `node harness-scripts/tracking.mjs history --all --format markdown` |
 | `just session-start` | `node harness-scripts/harness.mjs session-start` | `node harness-scripts/session-start.mjs` |
 | `just session-end` | `node harness-scripts/harness.mjs session-end` | `node harness-scripts/session-end.mjs` |
+
+The history recipe requires independent tracking. For a feature-specific report,
+see the [tracking guide](harness/tracking-guide.md).
 
 Use explicit mutation recipes only: `validate-fix`, `heal-fix`, and
 `doctor-write`. No public recipe accepts variadic forwarded arguments.
@@ -467,8 +471,8 @@ the normal gating run (`local == CI`).
    glossary — link from `AGENTS.md`, don't inline.
 2. Add repo-specific `.github/instructions/*.instructions.md` with tight `applyTo`
    globs.
-3. Start each session by reading `PROGRESS.md`; end by updating it plus
-   `features.yml` (and the active `state.md` if the initiative opted into the
-   phase-aware third tier).
+3. For independent tracking, validate records and explicitly select a session;
+   append its context and work updates at session end. Existing legacy ledgers
+   remain authoritative until a separate, previewed migration is approved.
 4. When a session hits repeated errors or thrash, run the `review-session` skill to
    capture the struggle and escalate to a deterministic fix.

@@ -69,11 +69,14 @@ dispatcher reach the same leaf behavior.
 path-scoped instructions (`applyTo` bound to that tree) so the right guidance
 self-activates whenever files in the folder are touched.
 
-**PROGRESS.md** — The root read-first / write-last resume file: current focus,
-next steps, blockers. The single source of truth for "where are we and what's next."
+**PROGRESS.md** — A legacy root resume file, or an optional ignored generated
+view when independent team tracking is enabled.
 
-**features.yml** — The structured feature/status inventory (schema_version,
-status_legend, features[]).
+**features.yml** — A legacy structured feature inventory, or an optional ignored
+generated view when independent team tracking is enabled.
+
+**Independent tracking record** — One committed, immutable UUID-named JSON
+update that contributes to feature, attempt, or session state.
 
 **Checkpoint** — A named restart point mirroring the session-store checkpoint
 fields (overview / work_done / technical_details / important_files / next_steps).

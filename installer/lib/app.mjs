@@ -34,8 +34,8 @@ function printResult(result, json) {
   for (const change of result.changes ?? []) console.log(`  ${change.action.padEnd(7)} ${change.path}`);
   for (const advisory of result.advisories ?? []) {
     console.log(`ADVISORY: ${advisory.message}`);
-    console.log(`  Optional import: ${advisory.optionalImport}`);
-    console.log(`  Explicit invocation: ${advisory.explicitInvocation}`);
+    if (advisory.optionalImport) console.log(`  Optional import: ${advisory.optionalImport}`);
+    if (advisory.explicitInvocation) console.log(`  Explicit invocation: ${advisory.explicitInvocation}`);
   }
   for (const conflict of result.conflicts ?? []) console.error(`CONFLICT: ${conflict.path} — ${conflict.reason}`);
 }

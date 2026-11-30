@@ -10,7 +10,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,6 +39,7 @@ const GENERATED_RECIPES = [
   'guard',
   'heal',
   'heal-fix',
+  'history',
   'session-end',
   'session-end-context',
   'session-start',
@@ -59,6 +62,7 @@ const FIXED_COMMANDS = new Map([
   ['validate-baseline', 'node harness-scripts/harness.mjs validate --baseline'],
   ['heal', 'node harness-scripts/harness.mjs heal'],
   ['heal-fix', 'node harness-scripts/harness.mjs heal --fix'],
+  ['history', 'node harness-scripts/harness.mjs tracking history --all --format markdown'],
   ['doctor', 'node harness-scripts/harness.mjs doctor'],
   ['doctor-scan', 'node harness-scripts/harness.mjs doctor --scan'],
   ['doctor-write', 'node harness-scripts/harness.mjs doctor --scan --write'],
@@ -72,6 +76,7 @@ const FIXED_COMMANDS = new Map([
 const SCRIPT_BY_VERB = {
   validate: 'validate-harness.mjs',
   heal: 'heal-harness.mjs',
+  tracking: 'tracking.mjs',
   doctor: 'doctor.mjs',
   guard: 'guard.mjs',
   'session-start': 'session-start.mjs',
@@ -128,8 +133,8 @@ function summary(result) {
   return result.stdout.trim().split(/\s+/).filter(Boolean).sort();
 }
 
-function fixture({ repositoryRecipes = true } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'justfile-interface-'));
+function fixture({ repositoryRecipes = true, tempDir = tmpdir() } = {}) {
+  const root = realpathSync.native(mkdtempSync(join(tempDir, 'justfile-interface-')));
   temps.push(root);
   copyFileSync(join(ROOT, 'harness.just'), join(root, 'harness.just'));
   copyFileSync(join(ROOT, 'justfile'), join(root, 'justfile'));
@@ -138,10 +143,10 @@ function fixture({ repositoryRecipes = true } = {}) {
   copyFileSync(join(ROOT, 'harness-scripts', 'harness.mjs'), join(root, 'harness-scripts', 'harness.mjs'));
 
   const probe = [
-    "import { appendFileSync } from 'node:fs';",
+    "import { appendFileSync, realpathSync } from 'node:fs';",
     "import { basename } from 'node:path';",
     "import { fileURLToPath } from 'node:url';",
-    "const record = { script: basename(fileURLToPath(import.meta.url)), args: process.argv.slice(2), cwd: process.cwd() };",
+    "const record = { script: basename(fileURLToPath(import.meta.url)), args: process.argv.slice(2), cwd: realpathSync.native(process.cwd()) };",
     "if (process.env.HARNESS_PROBE_FILE) appendFileSync(process.env.HARNESS_PROBE_FILE, JSON.stringify(record) + '\\n');",
     "if (process.env.HARNESS_PROBE_STDOUT) process.stdout.write(process.env.HARNESS_PROBE_STDOUT);",
     "if (process.env.HARNESS_PROBE_STDERR) process.stderr.write(process.env.HARNESS_PROBE_STDERR);",
@@ -151,6 +156,7 @@ function fixture({ repositoryRecipes = true } = {}) {
   for (const script of [
     'validate-harness.mjs',
     'heal-harness.mjs',
+    'tracking.mjs',
     'doctor.mjs',
     'guard.mjs',
     'session-start.mjs',
@@ -168,6 +174,47 @@ function records(path) {
 function readText(path) {
   return readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 }
+
+test('fixture resolves temporary directory aliases', { skip: process.platform === 'win32' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'justfile-alias-'));
+  temps.push(dir);
+  const alias = join(dir, 'alias');
+  symlinkSync(dir, alias, 'dir');
+  const root = fixture({ tempDir: alias });
+  assert.equal(dirname(root), realpathSync.native(dir));
+});
+
+test('Windows short-path fixtures preserve recipe root and argv', {
+  skip: process.platform === 'win32' ? executableSkip : 'Windows only',
+}, (t) => {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'justfile-alias-')));
+  temps.push(dir);
+  const result = spawnSync('pwsh', [
+    '-NoLogo', '-NoProfile', '-Command',
+    '$fso = New-Object -ComObject Scripting.FileSystemObject; $fso.GetFolder($env:HARNESS_ALIAS_DIR).ShortPath',
+  ], {
+    encoding: 'utf8',
+    env: { ...process.env, HARNESS_ALIAS_DIR: dir },
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const alias = result.stdout.trim();
+  if (alias === dir) {
+    t.skip('8.3 directory aliases are unavailable on the temporary volume');
+    return;
+  }
+  const root = fixture({ tempDir: alias });
+  assert.equal(dirname(root), dir);
+  const nested = join(alias, basename(root), 'nested', 'deeper');
+  const probeFile = join(root, 'probe.jsonl');
+  mkdirSync(nested, { recursive: true });
+  const recipe = runJust(['validate'], {
+    cwd: nested,
+    env: { HARNESS_PROBE_FILE: probeFile },
+  });
+  assert.equal(recipe.status, 0, recipe.stderr || recipe.stdout);
+  assert.deepEqual(records(probeFile), [{ script: 'validate-harness.mjs', args: [], cwd: root }]);
+});
 
 test('generated-safe recipes are fixed and only the selected recipes mutate', () => {
   const source = readText(join(ROOT, 'harness.just'));

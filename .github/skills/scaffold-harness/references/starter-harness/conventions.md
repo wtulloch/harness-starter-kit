@@ -53,20 +53,17 @@ artifacts belong in project-owned locations. The starter does not prescribe a
 lifecycle or a universal workflow directory. Reserve `.harness-local/` for
 ignored, non-authoritative executable state.
 
-## Tracking routing rule (two-tier default)
+## Tracking routing rule
 
-The baseline is **two committed tiers**, one home per concept: `features.yml` is
-the durable ledger (per-feature status + `history[]` = the source of truth for
-*what is done*); `PROGRESS.md` is the volatile pointer (current focus / next /
-blockers, with a lossy rolling "Done recently" window). A third tier,
-`harness/state/<slug>/state.md`, is **opt-in** — add it only when an initiative is
-multi-session **and** needs phase-aware resume. See
-[architecture.md](architecture.md) and the harness-conventions instruction for the
-full protocol.
+New harnesses use independent committed records for features, attempts, updates,
+and isolated session context. Root progress and feature summaries are optional
+ignored views. Existing legacy ledgers remain authoritative until explicitly
+migrated. See [architecture.md](architecture.md) and
+`harness/tracking-guide.md` for the protocol.
 
 This repo also keeps `project-notes/decisions-log.md` as an instance-specific
-fourth home for **decisions and rationale only** — the "why," not the "what
-changed" (that's `features.yml`'s `history[]`). It is not part of the generic
+home for **decisions and rationale only** — the "why," not the "what
+changed" (that's the applicable tracking history). It is not part of the generic
 shape the generator emits into target repos; adopt the same decisions/rationale-
 only discipline if you choose to keep an equivalent log in your own repo.
 
@@ -82,7 +79,7 @@ When an incident is escalated to R2 (heuristic), move the rule into the
 [executable-layer.instructions.md](../../../instructions/executable-layer.instructions.md)
 for `harness-scripts/` and `tests/`, or
 [tracking-files.instructions.md](../../../instructions/tracking-files.instructions.md)
-for the root tracking tiers — then close the incident. Create a new scoped file if
+for tracking records and legacy root files — then close the incident. Create a new scoped file if
 none governs those paths; never widen an existing `applyTo` to make a rule fit.
 
 ## Frontmatter validity

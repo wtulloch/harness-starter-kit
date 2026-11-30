@@ -44,6 +44,7 @@ const GENERATED_RECIPES = [
   'guard',
   'heal',
   'heal-fix',
+  'history',
   'session-end',
   'session-end-context',
   'session-start',
@@ -339,6 +340,10 @@ function scaffoldFixture(profile = PROFILE_CATALOG.defaultProfile) {
 
   // Fixed artifacts come only from the canonical profile catalog.
   emitProfile(target, profile);
+  // The legacy fixture exercises compatibility; new profiles use independent records.
+  rmSync(join(target, 'harness', 'tracking', 'config.json'));
+  emitFromTemplate(target, 'PROGRESS.md', '.github/skills/scaffold-harness/assets/templates/PROGRESS.md.template');
+  emitFromTemplate(target, 'features.yml', '.github/skills/scaffold-harness/assets/templates/features.yml.template');
 
   // Phase-aware state is procedural and deliberately outside fixed profiles.
   emitFromTemplate(target, 'harness/state/demo-service/state.md',
@@ -1434,7 +1439,7 @@ try {
   // Relocate the executable layer two levels deeper: target4/tools/harness-scripts/.
   const nestedDir = join(target4, 'tools', 'harness-scripts');
   mkdirSync(nestedDir, { recursive: true });
-  for (const name of ['signature.mjs', 'validate-harness.mjs', 'session-start.mjs', 'harness.mjs', 'banner.mjs']) {
+  for (const name of ['signature.mjs', 'tracking-store.mjs', 'validate-harness.mjs', 'session-start.mjs', 'harness.mjs', 'banner.mjs']) {
     copyFileSync(join(target4, 'harness-scripts', name), join(nestedDir, name));
   }
 

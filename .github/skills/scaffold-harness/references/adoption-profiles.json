@@ -64,6 +64,9 @@
       "heal-script",
       "session-start-script",
       "session-end-script",
+      "tracking-store-script",
+      "tracking-migrate-script",
+      "tracking-cli-script",
       "backpressure-stats-script",
       "guard-script",
       "dispatcher-script",
@@ -95,7 +98,8 @@
       "scaffold-guards-template",
       "scaffold-incidents-template",
       "scaffold-progress-template",
-      "scaffold-state-template"
+      "scaffold-state-template",
+      "scaffold-tracking-config-template"
     ]
   },
   "artifacts": {
@@ -106,19 +110,19 @@
       "target": "AGENTS.md",
       "operation": "reconcile-template"
     },
-    "progress-tracker": {
+    "tracking-config": {
       "capability": "harness-core",
       "hosts": ["shared"],
-      "source": ".github/skills/scaffold-harness/assets/templates/PROGRESS.md.template",
-      "target": "PROGRESS.md",
+      "source": ".github/skills/scaffold-harness/assets/templates/tracking-config.json.template",
+      "target": "harness/tracking/config.json",
       "operation": "template"
     },
-    "feature-ledger": {
+    "tracking-guide": {
       "capability": "harness-core",
       "hosts": ["shared"],
-      "source": ".github/skills/scaffold-harness/assets/templates/features.yml.template",
-      "target": "features.yml",
-      "operation": "template"
+      "source": "harness/tracking-guide.md",
+      "target": "harness/tracking-guide.md",
+      "operation": "copy"
     },
     "incident-log": {
       "capability": "harness-core",
@@ -135,6 +139,8 @@
       "lines": [
         ".harness-local/",
         ".copilot-tracking/",
+        "/PROGRESS.md",
+        "/features.yml",
         ".env",
         ".env.*",
         "!.env.example"
@@ -204,6 +210,27 @@
       "hosts": ["shared"],
       "source": "harness-scripts/session-end.mjs",
       "target": "harness-scripts/session-end.mjs",
+      "operation": "copy"
+    },
+    "tracking-store-script": {
+      "capability": "executable-layer",
+      "hosts": ["shared"],
+      "source": "harness-scripts/tracking-store.mjs",
+      "target": "harness-scripts/tracking-store.mjs",
+      "operation": "copy"
+    },
+    "tracking-migrate-script": {
+      "capability": "executable-layer",
+      "hosts": ["shared"],
+      "source": "harness-scripts/tracking-migrate.mjs",
+      "target": "harness-scripts/tracking-migrate.mjs",
+      "operation": "copy"
+    },
+    "tracking-cli-script": {
+      "capability": "executable-layer",
+      "hosts": ["shared"],
+      "source": "harness-scripts/tracking.mjs",
+      "target": "harness-scripts/tracking.mjs",
       "operation": "copy"
     },
     "backpressure-stats-script": {
@@ -436,21 +463,28 @@
       "source": ".github/skills/scaffold-harness/assets/templates/state.md.template",
       "target": ".github/skills/scaffold-harness/assets/templates/state.md.template",
       "operation": "copy"
+    },
+    "scaffold-tracking-config-template": {
+      "capability": "generator-core",
+      "hosts": ["shared"],
+      "source": ".github/skills/scaffold-harness/assets/templates/tracking-config.json.template",
+      "target": ".github/skills/scaffold-harness/assets/templates/tracking-config.json.template",
+      "operation": "copy"
     }
   },
   "profiles": {
     "doc-only": [
       "agents-brief",
-      "progress-tracker",
-      "feature-ledger",
+      "tracking-config",
+      "tracking-guide",
       "incident-log",
       "gitignore-lines",
       "gitattributes-lines"
     ],
     "standard": [
       "agents-brief",
-      "progress-tracker",
-      "feature-ledger",
+      "tracking-config",
+      "tracking-guide",
       "incident-log",
       "gitignore-lines",
       "gitattributes-lines",
@@ -462,6 +496,9 @@
       "heal-script",
       "session-start-script",
       "session-end-script",
+      "tracking-store-script",
+      "tracking-migrate-script",
+      "tracking-cli-script",
       "backpressure-stats-script",
       "guard-script",
       "dispatcher-script",
@@ -471,8 +508,8 @@
     ],
     "full": [
       "agents-brief",
-      "progress-tracker",
-      "feature-ledger",
+      "tracking-config",
+      "tracking-guide",
       "incident-log",
       "gitignore-lines",
       "gitattributes-lines",
@@ -484,6 +521,9 @@
       "heal-script",
       "session-start-script",
       "session-end-script",
+      "tracking-store-script",
+      "tracking-migrate-script",
+      "tracking-cli-script",
       "backpressure-stats-script",
       "guard-script",
       "dispatcher-script",
@@ -516,7 +556,8 @@
       "scaffold-guards-template",
       "scaffold-incidents-template",
       "scaffold-progress-template",
-      "scaffold-state-template"
+      "scaffold-state-template",
+      "scaffold-tracking-config-template"
     ]
   }
 }

@@ -81,6 +81,10 @@ const REPAIR = {
     class: 'repairable',
     expected: 'Restore features.yml schema: top-level schema_version/status_legend/features, and per-feature id/title/status with a declared status and unique id.',
   },
+  tracking: {
+    class: 'terminal',
+    expected: 'Inspect the independent tracking records and trusted baseline. Preserve immutable history; resolve competing claims explicitly, restore missing records from a trusted source, or escalate to a human. Never rewrite a record to make the gate pass.',
+  },
   link: {
     class: 'repairable',
     expected: 'Fix or remove the broken markdown link so it resolves to an existing path.',

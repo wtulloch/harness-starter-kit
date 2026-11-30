@@ -22,6 +22,7 @@ import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROMOTE_THRESHOLD, groupIncidents } from './signature.mjs';
 import { emitMode, render } from './banner.mjs';
+import { inspectTracking, selectedSession } from './tracking-store.mjs';
 
 /**
  * Locate the repo root by walking upward from `startDir` looking for a `.git`
@@ -58,9 +59,22 @@ line('=== Harness session end ===');
 
 // --- Wrap-up checklist (mirrors the AGENTS.md Session-end protocol). ---
 line('Wrap-up:');
-line('  1. Update PROGRESS.md (move done items to Done, refresh Next steps).');
-line('  2. Update features.yml statuses + history entries.');
-line('  3. If a milestone was reached, append to the active harness/state/<slug>/state.md.');
+const tracking = inspectTracking(ROOT);
+if (tracking.enabled || tracking.errors.length) {
+  if (tracking.errors.length) {
+    line('  Tracking is invalid; preserve records and resolve the following issues:');
+    for (const error of tracking.errors) line(`    FAIL: tracking — ${error}`);
+  } else {
+    const { session, error } = selectedSession(ROOT, tracking);
+    line(error ? `  1. ${error}.` : `  1. Append focus, next steps, and blockers for session ${session.id}.`);
+    line('  2. Append feature and attempt updates without rewriting prior records.');
+    line('  3. Review advisory overlap candidates and record human assessments.');
+  }
+} else {
+  line('  1. Update PROGRESS.md (move done items to Done, refresh Next steps).');
+  line('  2. Update features.yml statuses + history entries.');
+  line('  3. If a milestone was reached, append to the active harness/state/<slug>/state.md.');
+}
 line('  4. Green-gate: run `node harness-scripts/harness.mjs heal` — apply any directives, re-run at most 3 times;');
 line('     on a `GUARD: heal-loop-cap` line, stop and escalate to the human instead.');
 

@@ -65,10 +65,11 @@ not a nicety.
 
 ### 6. Refresh committed tracking
 
-- Confirm each active `harness/state/<slug>/state.md` is accurate so resume works
-  (only when an initiative opted into the phase-aware third tier — two-tier
-  initiatives have none).
-- Update `PROGRESS.md` and `features.yml` statuses.
+- When independent tracking is enabled, append the selected session context and
+  relevant work updates; review overlap candidates without rewriting history.
+- Otherwise update legacy `PROGRESS.md`, `features.yml`, and any active
+  `harness/state/<slug>/state.md`. Preserve legacy files until a separately
+  approved migration.
 - If the current agent/tool exposes host memory, confirm nothing *required*
   (onboarding steps, build/test commands) lives only there — it must also be in
   committed tracking or the knowledge base (see architecture.md's "Host agent
